@@ -3,7 +3,7 @@
 Open **Tools → Satellites / ISS**, or **GPS → Satellites / ISS**. Use the wheel and press; Back returns through the menu.
 
 1. Set a fresh GPS observer or enter latitude, longitude and optional altitude in metres. All times are UTC.
-2. Configure a 2.4 GHz Wi-Fi profile under Satellites → Wi-Fi setup. Password entry is masked. Connection occurs only for an update or explicit connection test.
+2. Configure a 2.4 GHz Wi-Fi profile under Satellites → Wi-Fi setup. Password entry is masked. Connection occurs only for an update or explicit connection test. The Test row shows Testing, CONNECTED or FAILED; the result line explains failure and confirms that Wi-Fi is turned off after a successful check. The saved network name is visible; the password is not.
 3. Choose Update ISS orbit. The app validates the CelesTrak CSV and ISS catalog ID 25544 before replacing its cache.
 4. Open Live ISS or Upcoming passes. Sky view is north up; wheel/press switches to a longitude/latitude track grid. A position below the horizon is labeled numerically and not drawn as an overhead satellite.
 5. Optionally enable 1, 5, or 10 minute lead alerts and select the minimum elevation. Alerts follow the global haptics setting. These are geometric predictions; sunlight and optical visibility are not calculated.
