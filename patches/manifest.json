@@ -1,0 +1,16 @@
+{
+  "upstream": "https://github.com/Xinyuan-LilyGO/LilyGoLib.git",
+  "commit": "99938360c944eb69a2c75937187b5d80b7d27f9b",
+  "files": {
+    "src/LV_Helper.h": {
+      "before_sha256": "9c64d3671243ddc1353ef663021d24ecf84e2156320fb19fc3e1be3e19023c42",
+      "after_sha256": "8cb547d941909b3ff8021e5eb4beeaa0ef02c31db8aa2b4b65a6032dee4427d7",
+      "overlay": "patches/src_LV_Helper.h"
+    },
+    "src/gps/GPS.cpp": {
+      "before_sha256": "21d479940018a828c21a56c5787e4338004c4988a3af3e608f58787438fd5731",
+      "after_sha256": "ff4fb4a308bf62a8ba6e18e0cb70ed2edb5b4e811ae0707f224a59d8228bbb75",
+      "overlay": "patches/src_gps_GPS.cpp"
+    }
+  }
+}

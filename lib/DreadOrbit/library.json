@@ -1,0 +1,6 @@
+{
+  "name": "DreadOrbit",
+  "version": "0.1.0",
+  "description": "SGP4-backed observer geometry and cooperative pass search",
+  "license": "GPL-3.0-or-later"
+}

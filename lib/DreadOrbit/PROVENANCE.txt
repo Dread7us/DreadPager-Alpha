@@ -1,0 +1,5 @@
+SGP4 core: https://github.com/aholinch/sgp4
+Commit552cb1489a52c3023ae70cb6c7e239e84c5950fe
+Public-domain/Unlicense retained. Based on Vallado/CSSI reference implementation.
+SGP4.c renamed.cpp to compile as C++; redundant fmod declaration removed.
+DreadOrbit wrapper/prediction logic: Dread7us, GPL-3.0-or-later.

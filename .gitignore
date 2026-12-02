@@ -1,0 +1,28 @@
+# Toolchains and downloaded vendor code
+.pio/
+vendor/
+__pycache__/
+*.pyc
+build/
+# Local configuration and credentials
+src/AppLocal.h
+.env
+.env.*
+!.env.example
+*credentials*
+*secrets*
+# Device data and recovery images must remain private
+firmware/
+recovery/
+private/
+logs/
+captures/
+*.bin
+*.elf
+*.img
+*.pcap
+*.csv
+!partitions.csv
+*.log
+*.cache
+*.zip

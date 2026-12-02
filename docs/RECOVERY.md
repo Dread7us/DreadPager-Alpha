@@ -1,0 +1,28 @@
+# Backup and recovery
+
+Keep recovery files private and off GitHub. A full flash dump can contain Wi-Fi credentials, device keys, personal settings and filesystem data. An SD backup can include location tracks and captured traffic.
+
+## Before flashing
+
+1. Verify the exact board and radio variant. Identify the intended serial port; never select another connected ESP32 by guesswork.
+2. Install esptool in a local Python environment. Read the chip identity and flash size. For the original 16 MiB target, a full flash backup can be read with:
+
+```sh
+python -m esptool --chip esp32s3 --port YOUR_PORT read-flash 0 0x1000000 private-backup.bin
+```
+
+3. Read it a second time and compare SHA-256 hashes and lengths. Retain the verified file in two safe locations. If verification fails, stop before flashing.
+4. Back up the microSD separately using a card reader. Verify the copied contents or complete card image. Do not format the existing card as an installation step.
+
+## Restore your own complete backup
+
+Use only the backup from the same device and a matching flash layout. Confirm its stored SHA-256 first, then:
+
+```sh
+python -m esptool --chip esp32s3 --port YOUR_PORT write-flash 0 private-backup.bin
+python -m esptool --chip esp32s3 --port YOUR_PORT verify-flash 0 private-backup.bin
+```
+
+If automatic download mode fails, hold the middle BOOT button, briefly press and release the left RST button, then release BOOT. Check the port again. After verification, briefly press RST to start normally.
+
+Do not use erase-flash as a routine troubleshooting step. Keep the microSD untouched during flash recovery. Restoring a raw SD image overwrites the destination card and should only be done after confirming the correct disk and preserving any newer files.

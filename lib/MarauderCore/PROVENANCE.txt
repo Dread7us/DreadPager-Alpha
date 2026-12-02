@@ -1,0 +1,21 @@
+ESP32 Marauder core modules used by DreadPager
+Upstream: https://github.com/justcallmekoko/ESP32Marauder
+Commit: d9197cf063cede379104ca8673c2d952d66575a3
+Copyright (c) 2020 Just Call Me Koko. MIT license retained in LICENSE.
+
+Unmodified imported source: PcapHeader.h/.cpp, MarauderMacAddress.h/.cpp,
+IBeacon.h from esp32_marauder/.
+PcapHeader is used for IEEE 802.11 PCAP files; MAC helpers for scope handling
+and display; IBeacon for manufacturer-advertisement decoding.
+The packet type counters and PCAP record layout in DreadRecon are adapted
+from WiFiScan::wifiSnifferCallback and Buffer::add, with a bounded FreeRTOS
+queue, strict selected-BSSID filtering and writes in the main task.
+Marauder's display/menu, old board definitions, raw transmit/injection,
+EvilPortal and tracker-control implementations are not imported.
+
+v0.4.1 advertising extension: src/BlePayload.h adapts Microsoft Swift Pair,
+Google Fast Pair, Samsung Watch and well-formed Apple Nearby Action formats
+from WiFiScan::GetUniversalAdvertisementData at the same pinned commit.
+src/BleLab.h is a new bounded, non-blocking NimBLE2 session controller.
+Upstream malformed payload branches, base-MAC mutation and repeated Bluetooth
+deinitialization are not used. See README.md and docs/VALIDATION.md for behavior and limits.
