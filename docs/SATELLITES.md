@@ -13,7 +13,7 @@ Open **Tools → Satellites / ISS**, or **GPS → Satellites / ISS**. Use the wh
 
 Predictions use Vallado-compatible SGP4. They require a valid UTC clock, observer, and recent orbit elements. Orbit cache expires after seven days; alerts stop using elements older than two days. Default orbit refresh is six hours with a hard two-hour minimum. Image refresh is thirty minutes. Updates are manual, bounded, cancellable, and disconnect Wi-Fi afterward. HTTP failures apply a fifteen-minute provider cooldown.
 
-Only the open Live view computes a 1 Hz display position. Pass search and map trails run in small cooperative steps. Closing Satellites stops prediction work unless alerts are armed. No continuous satellite polling or background image downloads run. Automatic idle sleep can use a timer for the next alert; manual Power off stays off.
+Only the open Live view computes a 1 Hz display position. It respects the configured screen timeout; viewing the ISS does not keep the backlight on indefinitely. Pass search and map trails run in small cooperative steps. Closing Satellites stops prediction work unless alerts are armed. No continuous satellite polling or background image downloads run. Automatic idle sleep can use a timer for the next alert; manual Power off stays off.
 
 The cache is `/DreadPagerAlpha/space-v1/` on microSD. Writes retain one previous generation. Existing card contents are not formatted or removed. Clear observer deletes saved coordinates, prediction cache, and near-observer image cache. Select Use GPS again to resume automatic location.
 

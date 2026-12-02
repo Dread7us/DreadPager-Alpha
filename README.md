@@ -7,7 +7,8 @@
 
 [![Version](https://img.shields.io/badge/alpha-v0.5.0-FFB52E?style=flat-square)](docs/SATELLITES.md)
 [![Hardware](https://img.shields.io/badge/LilyGO-T--LoRa_Pager-29313B?style=flat-square)](docs/HARDWARE.md)
-[![Build](https://github.com/Dread7us/DreadPager-Alpha/actions/workflows/validate.yml/badge.svg)](https://github.com/Dread7us/DreadPager-Alpha/actions)
+[![Checks](https://github.com/Dread7us/DreadPager-Alpha/actions/workflows/validate.yml/badge.svg)](https://github.com/Dread7us/DreadPager-Alpha/actions)
+[![Firmware](https://github.com/Dread7us/DreadPager-Alpha/actions/workflows/firmware.yml/badge.svg)](https://github.com/Dread7us/DreadPager-Alpha/actions/workflows/firmware.yml)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-67D9A4?style=flat-square)](LICENSE)
 
 <img src="docs/assets/dreadpager-hero.svg" alt="Original DreadPager illustration in graphite and amber" width="850">
