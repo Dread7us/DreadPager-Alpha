@@ -5,6 +5,7 @@
 #include <Preferences.h>
 #include "AppConfig.h"
 #include "DreadSerial.h"
+#include "ContextHelp.h"
 
 // Original-release US-band T-LoRa Pager / SX1262.
 LILYGO_DECLARE_RADIO();
@@ -16,6 +17,7 @@ uint32_t loopMaxMs=0,lastLoopMs=0;
 int page = 0, wifiCount = -1, bleCount = -1;
 int batteryLimit = 20;
 bool alerts = true, logging = false, sdReady = false, receiving = false;
+bool contextHintsEnabled=true;
 bool wheelReverse = true;
 bool settingsFocus = false, settingsEditing = false;
 int selectedSetting = 0;
@@ -73,7 +75,7 @@ bool playHaptic(bool preview){
 }
 void notify(){playHaptic(false);}
 void saveSettings() {
-    settings.putBool("alerts", alerts);settings.putInt("haptic_style",hapticPattern);settings.putInt("haptic_level",hapticStrength);
+    settings.putBool("help_hints",contextHintsEnabled);settings.putBool("alerts", alerts);settings.putInt("haptic_style",hapticPattern);settings.putInt("haptic_level",hapticStrength);
     settings.putInt("battery", batteryLimit);
     settings.putBool("wheel_reverse", wheelReverse);
     settings.putInt("kb_mode",keyboardLightMode);
@@ -138,6 +140,7 @@ void activate() {
         else if(selectedSetting==6) openDeviceHub();
         else if(selectedSetting==7) settingsEditing=true;
         else if(selectedSetting==8){surveyAlerts=!surveyAlerts;saveSettings();}
+        else if(selectedSetting==10){contextHintsEnabled=!contextHintsEnabled;saveSettings();}
         else if(selectedSetting==9){autoScreenOffSeconds=autoScreenOffSeconds==0?30:autoScreenOffSeconds==30?60:autoScreenOffSeconds==60?120:0;saveSettings();}
 
         else { settingsFocus=false; settingsEditing=false; }
@@ -223,6 +226,7 @@ void screenshot() {
     dreadSerialText("\nDPFRAME_END\n");
 }
 void printStatus() {
+    Serial.printf("CONTEXT_HELP enabled=%d\n",contextHintsEnabled);
     printPowerStatus();printBleLabStatus(); spectrumStatus();handleDeviceCommand("device-status");
     Serial.printf("TOOLS wifi_focus=%d wifi_view=%d wifi_tool=%d ap_cursor=%d ble_focus=%d ble_cursor=%d ble_detail=%d radio_rx=%d nfc_poll=%d\n",wifiFocus,(int)wifiView,wifiTool,wifiAPCursor,bleFocus,bleCursor,bleDetail,receiving,nfc.isRunning());
     Serial.printf("STATUS page=%d mask=%08lx sd=%d gnss=%d fix=%d sats=%lu heap=%u alerts=%d limit=%d log=%d wheel_reverse=%d settings_focus=%d selected_setting=%d settings_editing=%d\n",page+1,(unsigned long)hardware,sdReady,instance.gps.probeSuccess(),instance.gps.location.isValid()&&instance.gps.location.age()<10000,(unsigned long)instance.gps.satellites.value(),ESP.getFreeHeap(),alerts,batteryLimit,logging,wheelReverse,settingsFocus,selectedSetting,settingsEditing);
@@ -238,7 +242,7 @@ void setup() {
     Serial.setTxBufferSize(4096);Serial.begin(115200);Serial.setTxTimeoutMs(0);
     settings.begin("dreadpager", false);
     wifiSSIDFilter=settings.getBool("wifi_filter",false);
-    alerts = settings.getBool("alerts", true);hapticPattern=constrain(settings.getInt("haptic_style",3),0,3);hapticStrength=constrain(settings.getInt("haptic_level",2),0,2);
+    contextHintsEnabled=settings.getBool("help_hints",true);alerts = settings.getBool("alerts", true);hapticPattern=constrain(settings.getInt("haptic_style",3),0,3);hapticStrength=constrain(settings.getInt("haptic_level",2),0,2);
     batteryLimit = constrain(settings.getInt("battery", 20), 5, 50);
     wheelReverse = settings.getBool("wheel_reverse", DREAD_DEFAULT_REVERSE_WHEEL);
     keyboardLightMode=constrain(settings.getInt("kb_mode",0),0,2);

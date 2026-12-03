@@ -13,7 +13,7 @@ bool idleSleepEnabled=true,idleSleepRequested=false;
 uint32_t lastUserInput=0,screenOffSince=0;
 DreadWakeLease usbWakeLease;uint32_t usbWakeChecked=0;
 RTC_DATA_ATTR int idleResumePage=-1;
-constexpr int SETTINGS_COUNT=11;
+constexpr int SETTINGS_COUNT=int(dreadhelp::catalog(dreadhelp::Section::Settings).size);
 void applyKeyboardLighting() {
     uint8_t level=(!screenOff&&!powerBusy&&keyboardLightMode!=2&&
         (keyboardLightMode==1||millis()-lastUserInput<15000))?127:0;

@@ -79,7 +79,7 @@ void create() {
         values[i]=label(cards[i],9,19,144,"--",WHITE,&lv_font_montserrat_22);
         details[i]=label(cards[i],9,42,144,"",MUTED,&lv_font_montserrat_10);
     }
-    const char *settingLabels[]={"Haptic alerts","Low battery alert","Reverse thumbwheel","Keyboard light","Idle sleep","Power options","Device tools","Screen brightness","Survey alerts","Auto screen off","Back to modules"};
+    const char *settingLabels[]={"Haptic alerts","Low battery alert","Reverse thumbwheel","Keyboard light","Idle sleep","Power options","Device tools","Screen brightness","Survey alerts","Auto screen off","Context hints","Back to modules"};
     for(int i=0;i<5;i++) {
         settingRows[i]=box(root,132,71+i*23,336,21,0x1D252F,3);
         lv_obj_set_style_border_width(settingRows[i],0,0);
@@ -128,8 +128,9 @@ void render(const String &text) {
     }
     for(auto card:cards) { if(overview) lv_obj_remove_flag(card,LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(card,LV_OBJ_FLAG_HIDDEN); }
     if(overview||table||page==7) lv_obj_add_flag(body,LV_OBJ_FLAG_HIDDEN); else lv_obj_remove_flag(body,LV_OBJ_FLAG_HIDDEN);
-    const char *settingLabels[]={"Haptic alerts","Low battery alert","Reverse thumbwheel","Keyboard light","Idle sleep","Power options","Device tools","Screen brightness","Survey alerts","Auto screen off","Back to modules"};
-    String settingTexts[]={alerts?"Enabled":"Muted",settingsEditing&&selectedSetting==1?"< "+String(batteryLimit)+"% >":String(batteryLimit)+"%",wheelReverse?"On":"Off",keyboardLightMode==0?"Auto 15s":keyboardLightMode==1?"On with screen":"Off",idleSleepEnabled?"After 60s":"Disabled","> Open","> Open",String(screenBrightness)+" /16",surveyAlerts?"On":"Off",autoScreenOffSeconds?String(autoScreenOffSeconds)+"s":"Off","< Back"};
+    const char *settingLabels[]={"Haptic alerts","Low battery alert","Reverse thumbwheel","Keyboard light","Idle sleep","Power options","Device tools","Screen brightness","Survey alerts","Auto screen off","Context hints","Back to modules"};
+    String settingTexts[]={alerts?"Enabled":"Muted",settingsEditing&&selectedSetting==1?"< "+String(batteryLimit)+"% >":String(batteryLimit)+"%",wheelReverse?"On":"Off",keyboardLightMode==0?"Auto 15s":keyboardLightMode==1?"On with screen":"Off",idleSleepEnabled?"After 60s":"Disabled","> Open","> Open",String(screenBrightness)+" /16",surveyAlerts?"On":"Off",autoScreenOffSeconds?String(autoScreenOffSeconds)+"s":"Off",contextHintsEnabled?"On":"Off","< Back"};
+    static_assert(sizeof(settingTexts)/sizeof(settingTexts[0])==SETTINGS_COUNT,"Settings help and controls must stay aligned");
     int settingsStart=settingsFocus?max(0,min(selectedSetting-2,SETTINGS_COUNT-5)):0;
     for(int row=0;row<5;row++) {
         if(page==7) {
@@ -159,8 +160,9 @@ void render(const String &text) {
         else if(autoSurveySeconds)labelFormat(notice,"AUTO SURVEY %ds / Device tools > Jobs",autoSurveySeconds);
         else if(gpsTracking)labelFormat(notice,"GPS TRACK / %lu points / Device tools > Jobs",(unsigned long)gpsTrackPoints);
         else labelFormat(notice,"%s  /  %s",(hardware&HW_KEYBOARD_ONLINE)?"KEYBOARD ONLINE":"KEYBOARD OFFLINE",alerts?"ALERTS ENABLED":"ALERTS MUTED");
-    } else labelText(notice,page==7?"11 settings / scroll for more / auto-save":"");
+    } else labelText(notice,page==7?"12 settings / scroll for more / auto-save":"");
     lv_obj_set_pos(notice,132,187);
+    if(page==7&&settingsFocus&&contextHintsEnabled)labelText(notice,dreadhelp::hint(dreadhelp::Section::Settings,selectedSetting));
     labelText(navigationHint,page==7&&settingsFocus?(settingsEditing?"WHEEL  Adjust value":"WHEEL  Select setting"):"WHEEL / J K  Navigate     1-9  Jump");
     const char *state="READY",*action="PRESS  Device tools";
     uint32_t color=GREEN;
