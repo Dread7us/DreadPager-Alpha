@@ -1,6 +1,6 @@
 # Discovery — development preview
 
-Discovery adds a private, user-named device catalog to the existing Pager interface. This source is under development; menu integration and live radio behavior still require firmware and hardware validation before release.
+Discovery adds a private, user-named device catalog to the existing Pager interface. This is an Alpha preview. Native tests and on-device Wi-Fi finding, catalog save/restart, export, menu routes, and passive BLE reception have passed. BLE finding, physical NFC tagging, keyboard text entry, companion links, and broader field use still need validation before Beta.
 
 ## Names that follow your devices
 

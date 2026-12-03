@@ -15,7 +15,7 @@
 
 *Original project illustration. See actual device framebuffer captures below.*
 
-[On the device](#on-the-device) Ã‚Â· [Features](#features) Ã‚Â· [Build](#build-and-install) Ã‚Â· [Satellites](docs/SATELLITES.md) Ã‚Â· [Customize](docs/CONFIGURATION.md) Ã‚Â· [Recovery](docs/RECOVERY.md)
+[On the device](#on-the-device) Ã‚Â· [Features](#features) Ã‚Â· [Build](#build-and-install) Ã‚Â· [Satellites](docs/SATELLITES.md) · [Discovery](docs/DISCOVERY.md) Ã‚Â· [Customize](docs/CONFIGURATION.md) Ã‚Â· [Recovery](docs/RECOVERY.md)
 
 </div>
 
@@ -31,6 +31,7 @@ Actual framebuffer captures from a LilyGO T-LoRa Pager. Sample observer coordina
 <tr><td align="center"><img src="docs/assets/overview.png" width="480" alt="DreadPager system overview"><br><b>Overview</b><br>Hardware status and a consistent field-console layout.</td><td align="center"><img src="docs/assets/satellites.png" width="480" alt="Satellites menu"><br><b>Satellites</b><br>ISS passes, alerts, observer settings, and image gallery.</td></tr>
 <tr><td align="center"><img src="docs/assets/iss-sky.png" width="480" alt="ISS predicted sky view"><br><b>ISS sky view</b><br>North-up predicted pass arc with azimuth and elevation.</td><td align="center"><img src="docs/assets/gallery-earth.png" width="480" alt="Satellite image gallery"><br><b>Earth imagery</b><br>NOAA and NASA downloads with offline microSD caching.</td></tr>
 <tr><td align="center"><img src="docs/assets/units-clock.png" width="480" alt="Wheel-driven unit and clock preferences"><br><b>Your units. Your time.</b><br>Imperial, metric, local dates, time zones, and a persistent header clock.</td><td align="center"><img src="docs/assets/nasa-daily.png" width="480" alt="NASA daily composite with formatted observation date"><br><b>Dated satellite imagery</b><br>Observation dates stay visible, including the UTC day of daily composites.</td></tr>
+<tr><td colspan="2" align="center"><img src="docs/assets/discovery.png" width="480" alt="Discovery menu on the Pager"><br><b>Discovery preview</b><br>Your named-device catalog, private exports, and passive signal finding.</td></tr>
 </table>
 
 ## Features
@@ -40,6 +41,7 @@ Actual framebuffer captures from a LilyGO T-LoRa Pager. Sample observer coordina
 | Interface | Native display and keyboard; wheel selection and press actions; Back returns through menus to Overview; configurable wheel direction; bounded single-line text and a two-row status header |
 | Wi-Fi | 2.4 GHz AP survey, channel/RSSI views, selected-BSSID passive analysis and PCAP recording |
 | Bluetooth | BLE discovery, advertisement inspection, bounded advertising lab presets; disabled at boot |
+| Discovery (Alpha preview) | Up to128 named devices with typed identifiers, tags/notes, CSV/JSON export, verified microSD persistence, and a bounded RSSI finder; [support and limits](docs/DISCOVERY.md) |
 | GNSS | Labeled constellation sky plot, signal bars, fresh-fix handling, SD track logging |
 | Satellites | SGP4 ISS position, sky arc and longitude/latitude track grid, up to eight upcoming geometric passes, configurable lead alerts |
 | Earth images | GOES-East/West GeoColor and NASA MODIS daily composites; verified HTTPS, bounded automatic retries, and offline cache |

@@ -45,3 +45,9 @@ The screenshots use a public test observer. Set your own GPS/manual observer for
 - Physical unplug behavior is covered by the native lease test; a PC command cannot reach the Pager once deep sleep has removed its USB interface.
 
 - Final home-network checkpoint: the selected IoT profile obtained an IP address, the connection test reported success, and the owner confirmed resolution. Password visibility remains hidden by default with an explicit wheel-selected Show/Hide action.
+
+## Discovery Alpha preview
+
+Firmware source `893e3b9` passed the clean SX1262 build and all nine native tests. The new core covers typed matching, linked-identifier conflicts, bounded fields, full128-device capacity, CSV corruption/truncation detection, monotonic IDs, JSON encoding, and RSSI freshness. On the development Pager, four flash segments verified, startup retained its hardware mask, the SD catalog survived restart, and the selected owned AP produced three fresh finder samples. Pause/resume, Stop, CSV/JSON round trips, Overview/Wi-Fi/BLE entry routes, passive BLE reception, and idle cleanup passed. The observed list is volatile; only explicitly named assets persist.
+
+Physical keyboard text entry, BLE finder reception against a controlled owned beacon, NFC tagging, import/recovery fault injection on actual media, companion links, and extended field/battery testing remain pending. These results do not establish Beta readiness or universal RF decoding. The public screenshot contains no saved owner identifiers.
