@@ -1,13 +1,13 @@
 # Satellites
 
-Open **Tools → Satellites / ISS**, or **GPS → Satellites / ISS**. Use the wheel and press; Back returns through the menu.
+Open **Tools â†’ Satellites / ISS**, or **GPS â†’ Satellites / ISS**. Use the wheel and press; Back returns through the menu.
 
-1. Set a fresh GPS observer or enter latitude, longitude and optional altitude in metres. All times are UTC.
-2. Configure a 2.4 GHz Wi-Fi profile under Satellites → Wi-Fi setup. Password entry is masked, with an optional Show/Hide action on the wheel so you can verify typing directly on the device. Connection occurs only for an update or explicit connection test. The Test row shows Testing, CONNECTED or FAILED; the result line explains failure and confirms that Wi-Fi is turned off after a successful check. The saved network name is visible; the password is not.
+1. Set a fresh GPS observer or enter latitude, longitude and optional altitude in your selected altitude unit. Settings → Units / date & time controls local time, date format, and measurement units across the app; the internal hardware clock remains UTC.
+2. Configure a 2.4 GHz Wi-Fi profile under Satellites â†’ Wi-Fi setup. Password entry is masked, with an optional Show/Hide action on the wheel so you can verify typing directly on the device. Connection occurs only for an update or explicit connection test. The Test row shows Testing, CONNECTED or FAILED; the result line explains failure and confirms that Wi-Fi is turned off after a successful check. The saved network name is visible; the password is not.
 3. Choose Update ISS orbit. The app validates the CelesTrak CSV and ISS catalog ID 25544 before replacing its cache.
 4. Open Live ISS or Upcoming passes. Sky view is north up; wheel/press switches to a longitude/latitude track grid. A position below the horizon is labeled numerically and not drawn as an overhead satellite.
 5. Optionally enable 1, 5, or 10 minute lead alerts and select the minimum elevation. Alerts follow the global haptics setting. These are geometric predictions; sunlight and optical visibility are not calculated.
-6. Open Image gallery, select a source, and press to download if uncached. Cached images open without Wi-Fi. Press toggles a larger view; wheel selects another source. Back in the gallery, Refresh selected image requests a new download when the configured cache interval has elapsed. Existing cached images remain available if the update fails.
+6. Open Image gallery, select a source, and press to download if uncached. Cached images open without Wi-Fi. Press toggles a larger view; wheel selects another source. Back in the gallery, Refresh selected image explicitly requests a new download, bypassing normal cache age. A one-minute error cooldown prevents repeated requests to a failing source. Existing cached images remain available if the update fails.
 
 ## Data and battery
 
@@ -49,4 +49,4 @@ python -m pip install pyserial
 python tools/import_orbit.py --port YOUR_PORT --file your-iss-data.csv
 ```
 
-The Pager checks the ISS ID, epoch, size and cache write before accepting it. This command cannot write arbitrary files. Keep the device UTC clock correct; use GPS clock synchronization from the Tools clock menu when available.
+The Pager checks the ISS ID, epoch, size and cache write before accepting it. This command cannot write arbitrary files. Keep the internal UTC clock correct using Settings → Units / date & time → Set date / time (entered in your selected local zone), or Sync clock from GPS when fresh satellite time is available.
