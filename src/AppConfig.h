@@ -81,3 +81,7 @@
 #ifndef DREAD_TLS_USE_PSRAM
 #define DREAD_TLS_USE_PSRAM true
 #endif
+
+#ifndef DREAD_GIBS_LAG_DAYS
+#define DREAD_GIBS_LAG_DAYS 2
+#endif
