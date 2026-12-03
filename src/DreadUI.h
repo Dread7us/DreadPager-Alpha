@@ -23,6 +23,8 @@ lv_obj_t *box(lv_obj_t *parent,int x,int y,int w,int h,uint32_t color,int radius
     if(w<=2 || h<=2) lv_obj_set_style_border_width(o,0,0);
     lv_obj_remove_flag(o,LV_OBJ_FLAG_SCROLLABLE); return o;
 }
+// Single-line by default: fixed font line height makes DOT truncate rather than wrap.
+// Detail panels explicitly opt into WRAP and provide their own bounded height.
 lv_obj_t *label(lv_obj_t *parent,int x,int y,int w,const char *text,uint32_t color,const lv_font_t *font) {
     auto o=lv_label_create(parent); lv_obj_remove_style_all(o);
     lv_obj_set_pos(o,x,y); lv_obj_set_size(o,w,font->line_height);
