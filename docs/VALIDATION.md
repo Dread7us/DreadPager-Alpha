@@ -28,7 +28,7 @@ The screenshots use a public test observer. Set your own GPS/manual observer for
 - An unread USB debug sink was reproduced as a source of long stalls. Debug output now drops when its queue is full; explicit command replies and file/framebuffer exports have bounded waits.
 - The native backpressure check passes for a full host queue, complete framebuffer export, timeout and clock wrap.
 - A live 25-second test with the USB reader closed measured a maximum main-loop cycle of 178 ms.
-- A temporary WPA2 hotspot connection succeeded. The saved home profile still reported a four-way security handshake timeout after the owner checked its password. Multiple same-name APs were found, and an active background spectrum sweep can block a new test. The owner selected a separate IoT network for the next test; its profile setup remains pending. The timeout alone does not establish a broken radio or a wrong password.
+- A temporary WPA2 hotspot connection succeeded. The saved home profile still reported a four-way security handshake timeout after the owner checked its password. Multiple same-name APs were found, and an active background spectrum sweep can block a new test. The owner selected a separate IoT network; its saved profile subsequently connected successfully and the owner confirmed the issue was solved. The timeout alone does not establish a broken radio or a wrong password.
 - An internal-memory TLS baseline reproduced X509 allocation failure. External RAM allocation is enabled. Releasing the idle Bluetooth controller during exclusive Wi-Fi jobs increased pre-TLS free internal memory from about 10 KB to 72 KB. All three global image sources then returned HTTP 200, decoded and cached successfully; the Bluetooth controller reported successful restoration after each job.
 - The haptic driver accepted a Strong Buzz preview. Physical vibration still needs owner confirmation; driver acknowledgment alone does not prove motor movement.
 
@@ -43,3 +43,5 @@ The screenshots use a public test observer. Set your own GPS/manual observer for
 - On the Pager, screen and keyboard blanking worked while the hold was active; the USB command restored the display. A one-second hold expired, an out-of-range duration was rejected, and the PC helper received acknowledgment. The saved 60-second screen timeout remained unchanged.
 - With the screen off and USB reader closed for 70 seconds, USB remained reachable beyond the normal 60-second deep-sleep delay. The PC wake helper then restored the screen successfully.
 - Physical unplug behavior is covered by the native lease test; a PC command cannot reach the Pager once deep sleep has removed its USB interface.
+
+- Final home-network checkpoint: the selected IoT profile obtained an IP address, the connection test reported success, and the owner confirmed resolution. Password visibility remains hidden by default with an explicit wheel-selected Show/Hide action.
