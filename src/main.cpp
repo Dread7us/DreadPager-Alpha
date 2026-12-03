@@ -4,6 +4,7 @@
 #include <NimBLEDevice.h>
 #include <Preferences.h>
 #include "AppConfig.h"
+#include "DreadSerial.h"
 
 // Original-release US-band T-LoRa Pager / SX1262.
 LILYGO_DECLARE_RADIO();
@@ -11,6 +12,7 @@ LilyGoNfcService nfc;
 Preferences settings;
 lv_obj_t *heading, *body, *footer;
 uint32_t hardware, lastPaint, lastLog, lastAlert;
+uint32_t loopMaxMs=0,lastLoopMs=0;
 int page = 0, wifiCount = -1, bleCount = -1;
 int batteryLimit = 20;
 bool alerts = true, logging = false, sdReady = false, receiving = false;
@@ -33,6 +35,8 @@ int autoSurveySeconds=0;uint32_t autoSurveyNext=0;
 void setAutoSurvey(int seconds);void cycleAutoSurvey();
 bool handleDeviceCommand(const String &line);
 void stopFileShare();void stopGpsTrack();void resetDeviceFocus();
+int hapticPattern=3,hapticStrength=2;
+const char *hapticPatternName();const char *hapticStrengthName();bool playHaptic(bool preview=false);
 void notify();void openSpace(int parent);void closeSpace();bool spaceNavigate(int delta);bool spaceActivate();bool spaceBack();bool spaceKeyboardInput(char key);bool spaceConsole(const String &line);bool spaceNetworkBusy();bool spaceWorking();void spaceCancel();void spaceStopJobs();uint32_t spaceNextWakeSeconds();void spaceShutdown();bool spaceLiveView();bool spaceIsOpen();
 String wifiNames[5], wifiMetrics[5], bleNames[50], bleMetrics[50], bleDetails[50];
 const char *pages[] = {"Status", "Wi-Fi survey", "BLE survey", "GPS", "LoRa diagnostics", "NFC reader", "SD logging", "Settings", "Spectrum"};
@@ -55,11 +59,21 @@ void logEvent(const String &event) {
     f.printf("%lu,\"%s\"\n", (unsigned long)millis(), escaped.c_str());
     f.flush(); f.close();
 }
-void notify() {
-    if (alerts && (hardware & HW_DRV_ONLINE)) instance.vibrator();
+const char *hapticPatternName(){static const char *names[]={"Single","Double","Triple","Buzz"};return names[constrain(hapticPattern,0,3)];}
+const char *hapticStrengthName(){static const char *names[]={"Soft","Medium","Strong"};return names[constrain(hapticStrength,0,2)];}
+bool playHaptic(bool preview){
+    if(!(hardware&HW_DRV_ONLINE)||(!preview&&!alerts))return false;
+    instance.drv.stop();instance.drv.selectLibrary(1);
+    if(!instance.drv.setMode(HapticMode::INTERNAL_TRIGGER))return false;
+    for(int i=0;i<8;i++)instance.drv.setWaveform(i,0);
+    static const uint8_t clicks[]={3,2,1},buzzes[]={50,49,47};
+    int count=hapticPattern==3?1:hapticPattern+1,slot=0;
+    for(int i=0;i<count;i++){instance.drv.setWaveform(slot++,hapticPattern==3?buzzes[hapticStrength]:clicks[hapticStrength]);if(i+1<count)instance.drv.setWaveform(slot++,0x80|10);}
+    instance.drv.setWaveform(slot,0);return instance.drv.run();
 }
+void notify(){playHaptic(false);}
 void saveSettings() {
-    settings.putBool("alerts", alerts);
+    settings.putBool("alerts", alerts);settings.putInt("haptic_style",hapticPattern);settings.putInt("haptic_level",hapticStrength);
     settings.putInt("battery", batteryLimit);
     settings.putBool("wheel_reverse", wheelReverse);
     settings.putInt("kb_mode",keyboardLightMode);
@@ -201,12 +215,12 @@ void screenshot() {
     lv_screen_capture_t capture;
     if(!lv_get_screen_capture(&capture)) { Serial.println("DPFRAME_ERROR"); return; }
     size_t bytes=(size_t)capture.width*capture.height*2;
-    Serial.printf("DPFRAME %u %u %u %u\n",capture.width,capture.height,capture.rgb565_swapped,(unsigned)bytes);
+    Serial.printf("\nDPFRAME %u %u %u %u\n",capture.width,capture.height,capture.rgb565_swapped,(unsigned)bytes);
     const uint8_t *pixels=(const uint8_t*)capture.pixels;
     for(size_t offset=0;offset<bytes;offset+=1024) {
-        Serial.write(pixels+offset,min((size_t)1024,bytes-offset)); delay(1);
+        if(!dreadSerialWriteAll(pixels+offset,min((size_t)1024,bytes-offset))){Serial.println("DPFRAME_ERROR host timeout");return;} delay(1);
     }
-    Serial.println("\nDPFRAME_END");
+    dreadSerialText("\nDPFRAME_END\n");
 }
 void printStatus() {
     printPowerStatus();printBleLabStatus(); spectrumStatus();handleDeviceCommand("device-status");
@@ -221,10 +235,10 @@ void checkLog() {
     Serial.printf("SDLOG_CHECK path=%s bytes=%u header=%d start=%d stop=%d\n",logPath.c_str(),bytes,contents.startsWith("uptime_ms,event"),contents.indexOf("logging started")>=0,contents.indexOf("logging stopped")>=0);
 }
 void setup() {
-    Serial.begin(115200);
+    Serial.setTxBufferSize(4096);Serial.begin(115200);Serial.setTxTimeoutMs(0);
     settings.begin("dreadpager", false);
     wifiSSIDFilter=settings.getBool("wifi_filter",false);
-    alerts = settings.getBool("alerts", true);
+    alerts = settings.getBool("alerts", true);hapticPattern=constrain(settings.getInt("haptic_style",3),0,3);hapticStrength=constrain(settings.getInt("haptic_level",2),0,2);
     batteryLimit = constrain(settings.getInt("battery", 20), 5, 50);
     wheelReverse = settings.getBool("wheel_reverse", DREAD_DEFAULT_REVERSE_WHEEL);
     keyboardLightMode=constrain(settings.getInt("kb_mode",0),0,2);
@@ -254,14 +268,15 @@ void setup() {
     if((esp_sleep_get_wakeup_cause()==ESP_SLEEP_WAKEUP_EXT1||esp_sleep_get_wakeup_cause()==ESP_SLEEP_WAKEUP_TIMER)&&idleResumePage>=0&&idleResumePage<PAGE_COUNT) page=idleResumePage;
     idleResumePage=-1;
     Serial.printf("DreadPager Alpha v" DREAD_VERSION " START mask=%08lx\n", (unsigned long)hardware);
-    Serial.printf("WAKE cause=%d\n",(int)esp_sleep_get_wakeup_cause());
+    Serial.printf("WAKE cause=%d reset_reason=%d\n",(int)esp_sleep_get_wakeup_cause(),(int)esp_reset_reason());
     paint();
 }
 void loop() {
+    uint32_t loopStartedAt=millis();
     instance.loop(); nfc.loop(); recon.loop();
     // Bounded USB batches avoid one I2C-heavy loop per uploaded character.
     for(uint8_t serialBudget=0;serialBudget<16&&Serial.available();++serialBudget) {
-        char command=Serial.read();userInteraction();
+        DreadSerialReplyScope reply;char command=Serial.read();userInteraction();
         if(consumeConsole(command)) {}
         else if(command>='1' && command<='9') selectPage(command-'1');
         else if(command=='\b'||command==127||command==27) goBack();
@@ -347,6 +362,6 @@ void loop() {
         lastAlert = millis(); notify(); logEvent("low_battery");
     }
     if (!screenOff && (millis() - lastPaint >= 500 || lastPaint == 0)) {uiForcePaint=uiForcePaint||lastPaint==0;lastPaint = millis(); paint(); }
-    if(!screenOff||powerBusy||powerMenuOpen)lv_timer_handler(); processIdleLighting(); processPowerAction(); delay(2);
+    if(!screenOff||powerBusy||powerMenuOpen)lv_timer_handler(); processIdleLighting(); processPowerAction();lastLoopMs=millis()-loopStartedAt;loopMaxMs=max(loopMaxMs,lastLoopMs); delay(2);
 }
 

@@ -23,6 +23,8 @@ Copy `config/AppLocal.example.h` to `src/AppLocal.h` (ignored). Include only the
 | DREAD_ORBIT_ALERT_MAX_AGE_SECONDS | 172800 | Stricter maximum age for alerts |
 | DREAD_IMAGE_REFRESH_SECONDS | 1800 | Image cache request interval |
 | DREAD_NETWORK_TIMEOUT_SECONDS | 45 | Bounded download duration |
+| DREAD_WIFI_CONNECT_TIMEOUT_SECONDS | 30 | Connection window, clamped 5–60 seconds |
+| DREAD_TLS_USE_PSRAM | true | Prefer external RAM for secure-connection working memory, with internal fallback |
 | DREAD_IMAGE_MAX_BYTES | 262144 | Compressed image limit; baseline JPEG only |
 | DREAD_PASS_MIN_ELEVATION | 10 | Initial threshold: 0, 5, 10, 20, 30 degrees |
 | DREAD_PASS_SEARCH_HOURS | 36 | Cooperative prediction window |

@@ -3,7 +3,7 @@
 Open **Tools → Satellites / ISS**, or **GPS → Satellites / ISS**. Use the wheel and press; Back returns through the menu.
 
 1. Set a fresh GPS observer or enter latitude, longitude and optional altitude in metres. All times are UTC.
-2. Configure a 2.4 GHz Wi-Fi profile under Satellites → Wi-Fi setup. Password entry is masked. Connection occurs only for an update or explicit connection test. The Test row shows Testing, CONNECTED or FAILED; the result line explains failure and confirms that Wi-Fi is turned off after a successful check. The saved network name is visible; the password is not.
+2. Configure a 2.4 GHz Wi-Fi profile under Satellites → Wi-Fi setup. Password entry is masked, with an optional Show/Hide action on the wheel so you can verify typing directly on the device. Connection occurs only for an update or explicit connection test. The Test row shows Testing, CONNECTED or FAILED; the result line explains failure and confirms that Wi-Fi is turned off after a successful check. The saved network name is visible; the password is not.
 3. Choose Update ISS orbit. The app validates the CelesTrak CSV and ISS catalog ID 25544 before replacing its cache.
 4. Open Live ISS or Upcoming passes. Sky view is north up; wheel/press switches to a longitude/latitude track grid. A position below the horizon is labeled numerically and not drawn as an overhead satellite.
 5. Optionally enable 1, 5, or 10 minute lead alerts and select the minimum elevation. Alerts follow the global haptics setting. These are geometric predictions; sunlight and optical visibility are not calculated.
@@ -11,7 +11,7 @@ Open **Tools → Satellites / ISS**, or **GPS → Satellites / ISS**. Use the wh
 
 ## Data and battery
 
-Predictions use Vallado-compatible SGP4. They require a valid UTC clock, observer, and recent orbit elements. Orbit cache expires after seven days; alerts stop using elements older than two days. Default orbit refresh is six hours with a hard two-hour minimum. Image refresh is thirty minutes. Updates are manual, bounded, cancellable, and disconnect Wi-Fi afterward. HTTP failures apply a fifteen-minute provider cooldown.
+Predictions use Vallado-compatible SGP4. They require a valid UTC clock, observer, and recent orbit elements. Orbit cache expires after seven days; alerts stop using elements older than two days. Default orbit refresh is six hours with a hard two-hour minimum. Image refresh is thirty minutes. Updates are manual, bounded, cancellable, and disconnect Wi-Fi afterward. CelesTrak failures apply a fifteen-minute cooldown; image failures apply a one-minute cooldown for that source. Connection tests remain available during provider cooldowns.
 
 Only the open Live view computes a 1 Hz display position. It respects the configured screen timeout; viewing the ISS does not keep the backlight on indefinitely. Pass search and map trails run in small cooperative steps. Closing Satellites stops prediction work unless alerts are armed. No continuous satellite polling or background image downloads run. Automatic idle sleep can use a timer for the next alert; manual Power off stays off.
 
@@ -20,11 +20,23 @@ The cache is `/DreadPagerAlpha/space-v1/` on microSD. Writes retain one previous
 ## What the images mean
 
 - **GOES-West / GOES-East GeoColor:** NOAA full-disk Earth views, with daytime color and nighttime infrared rendering. Provider observation headers and download time are shown when available.
-- **NASA daily world / near observer:** previous-day MODIS true-color composite through GIBS. These are daily composites; clouds, incomplete coverage, and processing delay are normal.
+- **NASA daily world / near observer:** previous-day MODIS true-color composite through GIBS. These are daily composites; clouds, incomplete coverage, and processing delay are normal. Requesting the near-observer image sends the region bounding box to NASA over HTTPS. GPS tracks are not uploaded.
 
 The image gallery is not an arbitrary live overhead camera. It requires an internet connection for new data. This firmware does not receive RF imagery, ISS audio, or video through its 915 MHz LoRa radio.
 
 HTTPS validates public CA roots. Custom hosts need a trusted chain supported by `src/SpaceRoots.h`; TLS verification is never disabled. Keep roots and endpoints maintained.
+
+## Connection troubleshooting
+
+The Test row reports success or a specific failure. A security-handshake timeout means password verification did not finish. Check the password privately with the entry screen's Show/Hide action, then save and test again. Network names alone do not identify their radio band; choose an access point seen by the device's 2.4 GHz survey. A joined-network/IP timeout is a different problem from rejected credentials.
+
+Secure downloads prefer PSRAM for TLS working memory, preserving scarce internal memory for the Wi-Fi driver. The radio stays awake only during the bounded connection/download job and is switched off when it finishes. Download errors remain separate from Wi-Fi connection-test results.
+
+## Haptic alerts
+
+Pass alerts offer Soft, Medium and Strong levels, plus Single, Double, Triple and Buzz patterns. Turn the wheel to select an option and press it to change that option. Preview works even when pass warnings are Off or scheduled haptics are muted; it does not arm alerts or change the mute setting. Normal notifications respect the global haptics setting. Patterns use finite hardware effects and stop automatically.
+
+Selecting Use GPS invalidates the previous observer until a fresh position fix is available. A remembered manual position is never presented as a new GPS fix.
 
 ## Offline orbit import
 

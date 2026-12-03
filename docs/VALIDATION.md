@@ -22,3 +22,12 @@ Limits: geometric pass prediction does not calculate optical visibility, guarant
 - Saved system Wi-Fi profile did not connect. A configured network is required before on-device HTTPS image downloading can be verified.
 
 The screenshots use a public test observer. Set your own GPS/manual observer for useful local pass predictions. Actual future-pass haptic delivery and satellite reception are not established by the numerical checks.
+
+## Connection and USB diagnostics
+
+- An unread USB debug sink was reproduced as a source of long stalls. Debug output now drops when its queue is full; explicit command replies and file/framebuffer exports have bounded waits.
+- The native backpressure check passes for a full host queue, complete framebuffer export, timeout and clock wrap.
+- A live 25-second test with the USB reader closed measured a maximum main-loop cycle of 178 ms.
+- A temporary WPA2 hotspot connection succeeded. The saved home profile reported a four-way security handshake timeout; its password must be checked privately on the device. That result does not establish a broken radio.
+- An internal-memory TLS baseline reproduced X509 allocation failure. External RAM allocation is enabled; end-to-end gallery downloading remains under validation.
+- The haptic driver accepted a Strong Buzz preview. Physical vibration still needs owner confirmation; driver acknowledgment alone does not prove motor movement.

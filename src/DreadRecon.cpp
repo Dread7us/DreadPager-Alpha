@@ -5,6 +5,7 @@
 #include <esp_timer.h>
 #include <esp_heap_caps.h>
 #include <IBeacon.h>
+#include "DreadSerial.h"
 
 DreadRecon recon;
 namespace {
@@ -214,9 +215,9 @@ void DreadRecon::printStatus() {
 bool DreadRecon::exportCapture() {
     if(running||!capturePath.length()) { Serial.println("PCAP_EXPORT unavailable");return false; }
     File f=SD.open(capturePath,FILE_READ);if(!f) return false;
-    Serial.printf("PCAP_BEGIN %u\n",(unsigned)f.size());
-    uint8_t block[512];while(f.available()) { size_t count=f.read(block,sizeof(block));Serial.write(block,count);delay(1); }
-    f.close();Serial.println("\nPCAP_END");return true;
+    Serial.printf("\nPCAP_BEGIN %u\n",(unsigned)f.size());
+    uint8_t block[512];while(f.available()) { size_t count=f.read(block,sizeof(block));if(!dreadSerialWriteAll(block,count)){f.close();Serial.println("PCAP_EXPORT host timeout");return false;}delay(1); }
+    f.close();return dreadSerialText("\nPCAP_END\n");
 }
 bool DreadRecon::validateCapture() {
     if(running||!capturePath.length()) { Serial.println("PCAP_CHECK unavailable");return false; }

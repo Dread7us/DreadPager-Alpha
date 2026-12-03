@@ -2,6 +2,8 @@
 #include <HTTPClient.h>
 #include <NetworkClientSecure.h>
 #include <atomic>
+#include <esp_heap_caps.h>
+#include <mbedtls/platform.h>
 #include <DreadOrbit.h>
 #include "SpaceRoots.h"
 #include <sys/time.h>
@@ -11,14 +13,24 @@ enum View{CLOSED=-1,HUB,LIVE,PASSES,GALLERY,IMAGE,ALERTS,OBSERVER,WIFI,WIFI_LIST
 int view=CLOSED,row=0,offset=0,parent=0,imageIndex=0,leadMinutes=0,minElevation=DREAD_PASS_MIN_ELEVATION,inputStage=0,inputAction=0;
 bool fullImage=false,useSystemWiFi=true,manualObserver=false,orbitLoaded=false,networkClosing=false;
 String message="Cached ISS predictions / Wi-Fi on demand",ssid,password,entry,pendingSSID;
+std::atomic<int> wifiReason{0},wifiStage{0};std::atomic<bool> collectWiFi{false};
+int lastWiFiReason=0,lastWiFiStage=0,lastTLS=0;uint32_t netStarted=0;
+std::atomic<bool> tlsPreferPSRAM{DREAD_TLS_USE_PSRAM};std::atomic<uint32_t> tlsExternalAllocs{0},tlsInternalAllocs{0};bool tlsAllocatorReady=false;
+void *tlsCalloc(size_t count,size_t size){if(size&&count>SIZE_MAX/size)return nullptr;void *p=nullptr;if(tlsPreferPSRAM)p=heap_caps_calloc(count,size,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);if(p){++tlsExternalAllocs;return p;}++tlsInternalAllocs;return heap_caps_calloc(count,size,MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT);}
+void tlsFree(void *p){heap_caps_free(p);}
+
+uint32_t providerFailed[5]={};
 int wifiTestResult=0;String wifiTestDetail="Not tested";
+// Trusted-USB bench profile, held in RAM only; never replaces saved credentials.
+bool bleSuspendedForNetwork=false;
+bool labWiFi=false;String labSSID,labPassword;
 dreadspace::Orbit orbit;dreadspace::Observer observer;dreadspace::Position position;
 dreadspace::PassSearch search;uint32_t lastPredict=0,lastPosition=0,lastObserverSave=0,lastNetwork=0,orbitChecked=0,imageChecked[4]={};
 uint64_t lastAlerted=0;int selectedPass=0;double planFrom=0;bool positionValid=false,planSaved=false;
 uint16_t *imagePixels=nullptr;int imageWidth=0,imageHeight=0,decodedImage=-1;uint32_t imageGeneration=0;
 const char *imageNames[]={"GOES-West GeoColor","GOES-East GeoColor","NASA daily world","NASA near observer"};
 String imageObserved[4],imageDownloaded[4];
-struct Result{int job=0,provider=0,status=0;bool ok=false;uint8_t *data=nullptr;size_t size=0;char observed[64]={},error[96]={};};
+struct Result{int job=0,provider=0,status=0,wifiReason=0,wifiStage=0,beginStatus=0,tls=0;uint32_t heap=0,largest=0;bool ok=false;uint8_t *data=nullptr;size_t size=0;char observed[64]={},error[96]={};};
 struct Request{int job=0,provider=0;char ssid[33]={},password[65]={},url[768]={};bool system=false;};
 std::atomic<bool> netBusy{false},cancelNet{false};std::atomic<int> netPhase{0};QueueHandle_t resultQueue=nullptr;
 double now(){static uint32_t sampled=0;static double cached=0;uint32_t ms=millis();if(sampled&&ms-sampled<1000)return cached?cached+(ms-sampled)/1000.0:0;sampled=ms;cached=0;if(!(hardware&HW_RTC_ONLINE))return 0;struct tm t={};instance.rtc.getDateTime(&t);if(t.tm_year<120||t.tm_year>199)return 0;char iso[32];snprintf(iso,sizeof(iso),"%04d-%02d-%02dT%02d:%02d:%02dZ",t.tm_year+1900,t.tm_mon+1,t.tm_mday,t.tm_hour,t.tm_min,t.tm_sec);cached=dreadspace::parseUTC(iso);return cached;}
@@ -40,26 +52,70 @@ bool decodeImage(const uint8_t *bytes,size_t size,int provider){void *pool=ps_ma
 bool loadImage(int provider){String file="image-"+String(provider)+".jpg";File f=sdReady?SD.open(path(file),FILE_READ):File();if(!f||f.size()>DREAD_IMAGE_MAX_BYTES){if(f)f.close();return false;}size_t n=f.size();uint8_t *data=(uint8_t*)ps_malloc(n);if(!data){f.close();return false;}bool ok=f.read(data,n)==n;f.close();ok=ok&&decodeImage(data,n,provider);free(data);return ok;}
 String imageURL(int provider){if(provider==0)return DREAD_GOES_WEST_URL;if(provider==1)return DREAD_GOES_EAST_URL;time_t day=time_t(now())-86400;struct tm t={};gmtime_r(&day,&t);char date[16];strftime(date,sizeof(date),"%Y-%m-%d",&t);double south=-90,north=90,west=-180,east=180;if(provider==3){if(!observer.valid)return "";south=max(-90.0,observer.lat-4);north=min(90.0,observer.lat+4);west=max(-180.0,observer.lon-7);east=min(180.0,observer.lon+7);}return String(DREAD_GIBS_WMS_URL)+"?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS="+DREAD_GIBS_LAYER+"&STYLES=&SRS=EPSG:4326&BBOX="+String(west,4)+","+String(south,4)+","+String(east,4)+","+String(north,4)+"&WIDTH=512&HEIGHT=256&FORMAT=image/jpeg&TIME="+date;}
 class BufferStream:public Stream{public:uint8_t *data;size_t size=0,capacity;uint32_t started;BufferStream(size_t cap):capacity(cap),started(millis()){data=(uint8_t*)ps_malloc(cap+1);}size_t write(uint8_t c)override{return write(&c,1);}size_t write(const uint8_t *p,size_t n)override{if(!data||cancelNet||millis()-started>DREAD_NETWORK_TIMEOUT_SECONDS*1000||n>capacity-size)return 0;memcpy(data+size,p,n);size+=n;data[size]=0;return n;}int available()override{return 0;}int read()override{return -1;}int peek()override{return -1;}void flush()override{}};
-void networkWorker(void *parameter){Request request=*(Request*)parameter;delete (Request*)parameter;Result result;result.job=request.job;result.provider=request.provider;uint32_t start=millis();WiFi.persistent(false);WiFi.mode(WIFI_STA);WiFi.setAutoReconnect(false);WiFi.setSleep(true);if(request.system)WiFi.begin();else WiFi.begin(request.ssid,request.password);memset(request.password,0,sizeof(request.password));netPhase=1;
- while(WiFi.status()!=WL_CONNECTED&&!cancelNet&&millis()-start<15000)vTaskDelay(pdMS_TO_TICKS(50));
- if(cancelNet)strcpy(result.error,"Update cancelled");else if(WiFi.status()!=WL_CONNECTED){int status=WiFi.status();snprintf(result.error,sizeof(result.error),status==WL_NO_SSID_AVAIL?"Network not found / check 2.4GHz and signal":status==WL_CONNECT_FAILED?"Connection failed / check password":"Connection timed out / check password and signal");}else if(request.job==3){result.ok=true;}else{
-  NetworkClientSecure client;client.setCACert(SPACE_PUBLIC_ROOTS);client.setHandshakeTimeout(6);client.setTimeout(8000);HTTPClient http;http.setConnectTimeout(6000);http.setTimeout(8000);http.useHTTP10(true);http.setUserAgent(DREAD_SPACE_USER_AGENT);const char *headers[]={"Last-Modified","Date","Retry-After"};http.collectHeaders(headers,3);netPhase=2;
-  if(!http.begin(client,request.url))strcpy(result.error,"Invalid HTTPS endpoint");else{result.status=http.GET();if(result.status==200&&!cancelNet){size_t limit=request.job==1?8192:DREAD_IMAGE_MAX_BYTES;BufferStream sink(limit);int expected=http.getSize();if(expected>int(limit))strcpy(result.error,"Download exceeds size limit");else if(!sink.data)strcpy(result.error,"Not enough image memory");else{int received=http.writeToStream(&sink);if(received>0&&sink.size&&(!cancelNet)&&(expected<0||sink.size==size_t(expected))){result.data=sink.data;result.size=sink.size;result.ok=true;snprintf(result.observed,sizeof(result.observed),"%s",http.header("Last-Modified").c_str());}else{free(sink.data);strcpy(result.error,cancelNet?"Update cancelled":"Incomplete download");}}if(!result.ok&&sink.data&&expected>int(limit))free(sink.data);}else snprintf(result.error,sizeof(result.error),"HTTPS update failed (%d)",result.status);http.end();}client.stop();
+void networkWorker(void *parameter){
+ Request *owned=(Request*)parameter;Request request=*owned;memset(owned->password,0,sizeof(owned->password));delete owned;
+ Result result;result.job=request.job;result.provider=request.provider;
+ uint32_t start=millis();wifiReason=0;wifiStage=0;collectWiFi=true;
+ // Keep the brief connection/download window awake; the radio is fully off afterward.
+ // Some access points delay DHCP and HTTPS traffic excessively with modem sleep.
+ WiFi.persistent(false);WiFi.mode(WIFI_STA);WiFi.setAutoReconnect(true);WiFi.setSleep(false);
+ result.beginStatus=request.system?WiFi.begin():WiFi.begin(request.ssid,request.password);
+ memset(request.password,0,sizeof(request.password));netPhase=1;
+ while(WiFi.status()!=WL_CONNECTED&&!cancelNet&&millis()-start<uint32_t(constrain(DREAD_WIFI_CONNECT_TIMEOUT_SECONDS,5,60))*1000)vTaskDelay(pdMS_TO_TICKS(50));
+ result.wifiReason=wifiReason;result.wifiStage=wifiStage;
+ if(cancelNet)strcpy(result.error,"Update cancelled");
+ else if(WiFi.status()!=WL_CONNECTED){
+  int reason=result.wifiReason;
+  const char *why=reason==WIFI_REASON_AUTH_FAIL?"Authentication rejected / verify password":
+   (reason==WIFI_REASON_HANDSHAKE_TIMEOUT||reason==WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT)?"Security handshake timed out / verify password":
+   (reason==WIFI_REASON_NO_AP_FOUND||reason==WIFI_REASON_NO_AP_FOUND_W_COMPATIBLE_SECURITY||reason==WIFI_REASON_NO_AP_FOUND_IN_AUTHMODE_THRESHOLD)?"Network unavailable / check 2.4GHz security":
+   result.wifiStage>=1?"Joined Wi-Fi / IP lease timed out":
+   "Connection timed out / see data status";
+  snprintf(result.error,sizeof(result.error),"%s",why);
+ }else if(request.job==3){result.ok=true;}
+ else{
+  NetworkClientSecure client;client.setCACert(SPACE_PUBLIC_ROOTS);client.setHandshakeTimeout(15);client.setTimeout(20000);
+  HTTPClient http;http.setConnectTimeout(10000);http.setTimeout(20000);http.useHTTP10(true);http.setUserAgent(DREAD_SPACE_USER_AGENT);
+  const char *headers[]={"Last-Modified","Date","Retry-After"};http.collectHeaders(headers,3);netPhase=2;
+  tlsExternalAllocs=0;tlsInternalAllocs=0;result.heap=ESP.getFreeHeap();result.largest=heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT);
+  if(!http.begin(client,request.url))strcpy(result.error,"Invalid HTTPS endpoint");
+  else{
+   result.status=http.GET();
+   if(result.status==200&&!cancelNet){
+    size_t limit=request.job==1?8192:DREAD_IMAGE_MAX_BYTES;BufferStream sink(limit);int expected=http.getSize();
+    if(expected>int(limit)){strcpy(result.error,"Download exceeds size limit");free(sink.data);}
+    else if(!sink.data)strcpy(result.error,"Not enough image memory");
+    else{int received=http.writeToStream(&sink);if(received>0&&sink.size&&!cancelNet&&(expected<0||sink.size==size_t(expected))){result.data=sink.data;result.size=sink.size;result.ok=true;snprintf(result.observed,sizeof(result.observed),"%s",http.header("Last-Modified").c_str());}else{free(sink.data);strcpy(result.error,cancelNet?"Update cancelled":"Incomplete download");}}
+   }else if(result.status<0){char detail[96]={};result.tls=client.lastError(detail,sizeof(detail));if(result.tls<0)snprintf(result.error,sizeof(result.error),"TLS %d: %.70s",result.tls,detail);else{result.tls=0;snprintf(result.error,sizeof(result.error),"HTTPS %d: %.65s",result.status,http.errorToString(result.status).c_str());}}
+   else snprintf(result.error,sizeof(result.error),"HTTPS update failed (%d)",result.status);
+   http.end();
+  }
+  client.stop();
  }
- WiFi.disconnect(false,false);WiFi.mode(WIFI_OFF);netPhase=3;memset(request.ssid,0,sizeof(request.ssid));xQueueSend(resultQueue,&result,portMAX_DELAY);vTaskDelete(nullptr);
+ collectWiFi=false;WiFi.setAutoReconnect(false);WiFi.disconnect(false,false);WiFi.mode(WIFI_OFF);netPhase=3;
+ memset(request.ssid,0,sizeof(request.ssid));xQueueSend(resultQueue,&result,portMAX_DELAY);vTaskDelete(nullptr);
 }
 bool startNetwork(int job,int provider=0){
  if(job==3&&!netBusy)wifiTestResult=0;
  if(netBusy){message="An update is already running";return false;}if(energyBenchmark||fileShareActive||bleLabActive||recon.running||recon.scanActive||spectrumRunning||NimBLEDevice::getScan()->isScanning()){message="Stop Wi-Fi/BLE/Spectrum/sharing first";return false;}if(!sdReady&&job!=3){message="microSD needed to retain downloads";return false;}double t=now();if(t<=0){message="Set UTC clock or obtain GPS time first";return false;}
- if(lastNetwork&&t<lastNetwork+900){message="Network cooldown / try later";return false;}if(job==1&&orbitChecked&&t<orbitChecked+max(7200,DREAD_ORBIT_REFRESH_SECONDS)){message="Orbit cache is recent / refresh later";return false;}if(job==2&&imageChecked[provider]&&t<imageChecked[provider]+DREAD_IMAGE_REFRESH_SECONDS){message="Image cache is recent / no download needed";if(loadImage(provider))view=IMAGE;return false;}
+ int providerKey=job==1?0:job==2?provider+1:-1;uint32_t pause=job==1?900:60;if(providerKey>=0&&providerFailed[providerKey]&&t<providerFailed[providerKey]+pause){message="Provider cooldown / try later";return false;}if(job==1&&orbitChecked&&t<orbitChecked+max(7200,DREAD_ORBIT_REFRESH_SECONDS)){message="Orbit cache is recent / refresh later";return false;}if(job==2&&imageChecked[provider]&&t<imageChecked[provider]+DREAD_IMAGE_REFRESH_SECONDS){message="Image cache is recent / no download needed";if(loadImage(provider))view=IMAGE;return false;}
  String url=job==1?String(DREAD_ORBIT_URL):job==2?imageURL(provider):String("https://example.invalid");if(job!=3&&(!url.startsWith("https://")||url.indexOf('@')>=0||url.indexOf('\r')>=0||url.indexOf('\n')>=0)){message="HTTPS endpoint or observer unavailable";return false;}
- Request *r=new Request();r->job=job;r->provider=provider;r->system=useSystemWiFi&&ssid.isEmpty();snprintf(r->ssid,sizeof(r->ssid),"%s",ssid.c_str());snprintf(r->password,sizeof(r->password),"%s",password.c_str());snprintf(r->url,sizeof(r->url),"%s",url.c_str());if(!r->system&&!r->ssid[0]){delete r;message="Configure Wi-Fi first";return false;}
- struct timeval tv={time_t(t),0};settimeofday(&tv,nullptr);cancelNet=false;netBusy=true;netPhase=1;if(job==3){wifiTestResult=0;wifiTestDetail="Testing connection...";}message="Connecting for bounded HTTPS update...";if(xTaskCreate(networkWorker,"space-net",12288,r,1,nullptr)!=pdPASS){delete r;netBusy=false;message="Not enough network-task memory";return false;}return true;
+ Request *r=new Request();r->job=job;r->provider=provider;r->system=!labWiFi&&useSystemWiFi&&ssid.isEmpty();snprintf(r->ssid,sizeof(r->ssid),"%s",(labWiFi?labSSID:ssid).c_str());snprintf(r->password,sizeof(r->password),"%s",(labWiFi?labPassword:password).c_str());snprintf(r->url,sizeof(r->url),"%s",url.c_str());if(!r->system&&!r->ssid[0]){delete r;message="Configure Wi-Fi first";return false;}
+ struct timeval tv={time_t(t),0};settimeofday(&tv,nullptr);cancelNet=false;netBusy=true;netPhase=1;netStarted=millis();if(job==3){wifiTestResult=0;wifiTestDetail="Testing connection...";}message="Connecting for bounded HTTPS update...";
+ // An active BLE task is rejected above. Release its idle controller memory while
+ // the exclusive Wi-Fi job runs; keep scan/advertising objects and their settings.
+ bleSuspendedForNetwork=NimBLEDevice::isInitialized();
+ if(bleSuspendedForNetwork&&!NimBLEDevice::deinit(false)){delete r;netBusy=false;bleSuspendedForNetwork=false;message="Could not pause idle Bluetooth";return false;}
+ if(xTaskCreate(networkWorker,"space-net",12288,r,1,nullptr)!=pdPASS){delete r;netBusy=false;if(bleSuspendedForNetwork){NimBLEDevice::init("DreadPager");bleSuspendedForNetwork=false;}message="Not enough network-task memory";return false;}return true;
 }
 void cancel(){if(netBusy){cancelNet=true;message="Cancelling network update...";}}
 void stopJobs(){cancel();leadMinutes=0;settings.putInt("sp_lead",0);search.running=false;}
-void receiveNetwork(){Result result;if(!resultQueue||xQueueReceive(resultQueue,&result,0)!=pdTRUE)return;netBusy=false;netPhase=0;double t=now();if(!result.ok){if(result.status!=0&&!cancelNet){lastNetwork=uint32_t(t);settings.putUInt("sp_netfail",lastNetwork);}message=result.error;if(result.job==3){wifiTestResult=-1;wifiTestDetail=message;}}else if(result.job==3){wifiTestResult=1;wifiTestDetail="Connected successfully / radio now off";message=wifiTestDetail;}else if(result.job==1){dreadspace::Orbit candidate;if(candidate.loadCSV((char*)result.data)&&candidate.catalogId==25544&&fabs(t-candidate.epoch)<DREAD_ORBIT_EXPIRE_SECONDS&&atomicSave("iss.csv",result.data,result.size)){orbit=candidate;orbitLoaded=true;orbitChecked=uint32_t(t);settings.putUInt("sp_orbitcheck",orbitChecked);message="ISS orbit cached / Wi-Fi off";recalculate();}else message="Invalid/stale ISS data or cache write error";}else if(result.job==2){if(decodeImage(result.data,result.size,result.provider)&&atomicSave("image-"+String(result.provider)+".jpg",result.data,result.size)){imageChecked[result.provider]=uint32_t(t);settings.putUInt(("sp_img"+String(result.provider)).c_str(),uint32_t(t));imageObserved[result.provider]=result.observed;imageDownloaded[result.provider]=utc(t,true);saveText("image-"+String(result.provider)+".meta",imageObserved[result.provider]+"\n"+imageDownloaded[result.provider]);message="Image cached / Wi-Fi off";imageIndex=result.provider;view=IMAGE;}else message="Unsupported image or cache write error";}free(result.data);lastPaint=0;uiForcePaint=true;}
-void begin(){resultQueue=xQueueCreate(1,sizeof(Result));ssid=settings.getString("sp_ssid","");password=settings.getString("sp_psk","");useSystemWiFi=settings.getBool("sp_system",true);leadMinutes=settings.getInt("sp_lead",0);if(leadMinutes!=0&&leadMinutes!=1&&leadMinutes!=5&&leadMinutes!=10)leadMinutes=0;minElevation=settings.getInt("sp_elev",DREAD_PASS_MIN_ELEVATION);if(minElevation!=0&&minElevation!=5&&minElevation!=10&&minElevation!=20&&minElevation!=30)minElevation=DREAD_PASS_MIN_ELEVATION;lastAlerted=settings.getULong64("sp_alerted",0);observer.lat=settings.getDouble("sp_lat",0);observer.lon=settings.getDouble("sp_lon",0);observer.altMeters=settings.getDouble("sp_alt",0);observer.valid=settings.getBool("sp_loc",false);manualObserver=settings.getBool("sp_manual",false);observer.valid=dreadspace::validObserver(observer);orbitChecked=settings.getUInt("sp_orbitcheck",0);lastNetwork=settings.getUInt("sp_netfail",0);String csv=readText("iss.csv");orbitLoaded=csv.length()&&orbit.loadCSV(csv.c_str())&&orbit.catalogId==25544;for(int i=0;i<4;i++){imageChecked[i]=settings.getUInt(("sp_img"+String(i)).c_str(),0);String meta=readText("image-"+String(i)+".meta",256);int nl=meta.indexOf('\n');if(nl>=0){imageObserved[i]=meta.substring(0,nl);imageDownloaded[i]=meta.substring(nl+1);}}if(!loadPasses()&&leadMinutes)recalculate();}
+void receiveNetwork(){Result result;if(!resultQueue||xQueueReceive(resultQueue,&result,0)!=pdTRUE)return;if(bleSuspendedForNetwork){bool restored=NimBLEDevice::init("DreadPager");Serial.printf("SPACE_BLE restored=%d\n",restored);bleSuspendedForNetwork=false;}netBusy=false;netPhase=0;double t=now();lastWiFiReason=result.wifiReason;lastWiFiStage=result.wifiStage;lastTLS=result.tls;Serial.printf("SPACE_NET job=%d provider=%d stage=%d reason=%d begin=%d http=%d tls=%d heap=%lu largest=%lu lab=%d\n",result.job,result.provider,result.wifiStage,result.wifiReason,result.beginStatus,result.status,result.tls,(unsigned long)result.heap,(unsigned long)result.largest,labWiFi);if(!result.ok){if(result.status!=0&&!cancelNet){int key=result.job==1?0:result.provider+1;providerFailed[key]=uint32_t(t);settings.putUInt(("sp_fail"+String(key)).c_str(),uint32_t(t));}message=result.error;if(result.job==3){wifiTestResult=-1;wifiTestDetail=message;}}else if(result.job==3){wifiTestResult=1;wifiTestDetail="Connected successfully / radio now off";message=wifiTestDetail;}else if(result.job==1){dreadspace::Orbit candidate;if(candidate.loadCSV((char*)result.data)&&candidate.catalogId==25544&&fabs(t-candidate.epoch)<DREAD_ORBIT_EXPIRE_SECONDS&&atomicSave("iss.csv",result.data,result.size)){orbit=candidate;orbitLoaded=true;orbitChecked=uint32_t(t);settings.putUInt("sp_orbitcheck",orbitChecked);message="ISS orbit cached / Wi-Fi off";recalculate();}else message="Invalid/stale ISS data or cache write error";}else if(result.job==2){if(decodeImage(result.data,result.size,result.provider)&&atomicSave("image-"+String(result.provider)+".jpg",result.data,result.size)){imageChecked[result.provider]=uint32_t(t);settings.putUInt(("sp_img"+String(result.provider)).c_str(),uint32_t(t));imageObserved[result.provider]=result.observed;imageDownloaded[result.provider]=utc(t,true);saveText("image-"+String(result.provider)+".meta",imageObserved[result.provider]+"\n"+imageDownloaded[result.provider]);message="Image cached / Wi-Fi off";imageIndex=result.provider;view=IMAGE;}else message="Unsupported image or cache write error";}free(result.data);lastPaint=0;uiForcePaint=true;}
+void begin(){
+#if defined(MBEDTLS_PLATFORM_MEMORY) && !defined(MBEDTLS_PLATFORM_CALLOC_MACRO)
+ tlsAllocatorReady=mbedtls_platform_set_calloc_free(tlsCalloc,tlsFree)==0;
+#endif
+ WiFi.onEvent([](arduino_event_id_t event,arduino_event_info_t info){if(!collectWiFi)return;if(event==ARDUINO_EVENT_WIFI_STA_CONNECTED)wifiStage=1;else if(event==ARDUINO_EVENT_WIFI_STA_GOT_IP)wifiStage=2;else if(event==ARDUINO_EVENT_WIFI_STA_DISCONNECTED)wifiReason=info.wifi_sta_disconnected.reason;});for(int i=0;i<5;i++)providerFailed[i]=settings.getUInt(("sp_fail"+String(i)).c_str(),0);resultQueue=xQueueCreate(1,sizeof(Result));ssid=settings.getString("sp_ssid","");password=settings.getString("sp_psk","");useSystemWiFi=settings.getBool("sp_system",true);leadMinutes=settings.getInt("sp_lead",0);if(leadMinutes!=0&&leadMinutes!=1&&leadMinutes!=5&&leadMinutes!=10)leadMinutes=0;minElevation=settings.getInt("sp_elev",DREAD_PASS_MIN_ELEVATION);if(minElevation!=0&&minElevation!=5&&minElevation!=10&&minElevation!=20&&minElevation!=30)minElevation=DREAD_PASS_MIN_ELEVATION;lastAlerted=settings.getULong64("sp_alerted",0);observer.lat=settings.getDouble("sp_lat",0);observer.lon=settings.getDouble("sp_lon",0);observer.altMeters=settings.getDouble("sp_alt",0);observer.valid=settings.getBool("sp_loc",false);manualObserver=settings.getBool("sp_manual",false);observer.valid=dreadspace::validObserver(observer);orbitChecked=settings.getUInt("sp_orbitcheck",0);lastNetwork=settings.getUInt("sp_netfail",0);String csv=readText("iss.csv");orbitLoaded=csv.length()&&orbit.loadCSV(csv.c_str())&&orbit.catalogId==25544;for(int i=0;i<4;i++){imageChecked[i]=settings.getUInt(("sp_img"+String(i)).c_str(),0);String meta=readText("image-"+String(i)+".meta",256);int nl=meta.indexOf('\n');if(nl>=0){imageObserved[i]=meta.substring(0,nl);imageDownloaded[i]=meta.substring(nl+1);}}if(!loadPasses()&&leadMinutes)recalculate();}
 void tick(){receiveNetwork();if(view==CLOSED&&!leadMinutes){search.running=false;return;}double t=now();if(!manualObserver&&instance.gps.location.isValid()&&instance.gps.location.age()<2000){double lat=instance.gps.location.lat(),lon=instance.gps.location.lng();if(!observer.valid||fabs(observer.lat-lat)>.01||fabs(observer.lon-lon)>.01){observer.lat=lat;observer.lon=lon;observer.altMeters=instance.gps.altitude.isValid()?instance.gps.altitude.meters():0;observer.valid=true;if(!lastObserverSave||millis()-lastObserverSave>900000)saveObserver();recalculate();}}
  if(!usableOrbit()||!dreadspace::validObserver(observer)){positionValid=false;return;}if(search.running){if(search.step(constrain(DREAD_PASS_SAMPLES_PER_TICK,1,16))){planSaved=saveText("passes.cache",passCache());message="Pass predictions cached / radio not required";lastPaint=0;}}
  if(!search.running&&((search.count&&t>search.passes[search.count-1].set)||millis()-lastPredict>3600000))recalculate();
