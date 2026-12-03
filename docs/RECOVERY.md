@@ -1,5 +1,18 @@
 # Backup and recovery
 
+## USB wake and temporary keep-awake
+
+With the Pager still visible as a USB serial device, wake its display and temporarily prevent automatic deep sleep:
+
+```sh
+python -m pip install pyserial
+python tools/wake.py --port YOUR_PORT --hold-seconds 120
+```
+
+The hold is RAM-only and limited to 900 seconds. The normal screen and keyboard lighting timeouts still apply; another wake command turns the display back on. The hold expires automatically, is cleared after USB power is removed, and never changes saved sleep preferences. Explicit Power off and Restart still work. Running jobs shows the remaining hold; Stop all releases it. Release from a computer with `--hold-seconds 0`.
+
+If deep sleep has disconnected USB, a command cannot reach the device. Briefly press BOOT to wake automatic deep sleep. A fully powered-off device may require its physical PWR button. This helper does not reset USB hubs or disturb other connected devices.
+
 Keep recovery files private and off GitHub. A full flash dump can contain Wi-Fi credentials, device keys, personal settings and filesystem data. An SD backup can include location tracks and captured traffic.
 
 ## Before flashing

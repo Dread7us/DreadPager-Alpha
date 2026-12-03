@@ -30,6 +30,8 @@ HTTPS validates public CA roots. Custom hosts need a trusted chain supported by 
 
 The Test row reports success or a specific failure. A security-handshake timeout means password verification did not finish. Check the password privately with the entry screen's Show/Hide action, then save and test again. Network names alone do not identify their radio band; choose an access point seen by the device's 2.4 GHz survey. A joined-network/IP timeout is a different problem from rejected credentials.
 
+A handshake timeout alone does not prove a mistyped password; access-point compatibility and multiple radios with the same name also need checking. Trusted USB diagnostics can report credential lengths and the attempted AP address with `:space-wifi-info`, without printing the password. After a passive scan, `:space-wifi-ap INDEX` temporarily selects one AP only when its SSID matches the saved profile. `:space-wifi-auto` restores automatic selection. This override is RAM-only and never changes the saved password or survey target.
+
 Secure downloads prefer PSRAM for TLS working memory, preserving scarce internal memory for the Wi-Fi driver. The radio stays awake only during the bounded connection/download job and is switched off when it finishes. Idle Bluetooth is temporarily deinitialized without deleting its scan/advertising objects, then restored after the exclusive Wi-Fi job. Active Bluetooth tools block these updates. Download errors remain separate from Wi-Fi connection-test results.
 
 ## Haptic alerts
