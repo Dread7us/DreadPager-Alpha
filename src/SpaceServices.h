@@ -38,7 +38,8 @@ struct Result{int job=0,provider=0,status=0,wifiReason=0,wifiStage=0,beginStatus
 struct Request{int job=0,provider=0;char ssid[33]={},password[65]={},url[768]={};uint8_t bssid[6]={};int channel=0;bool pinned=false,system=false;};
 std::atomic<bool> netBusy{false},cancelNet{false};std::atomic<int> netPhase{0};QueueHandle_t resultQueue=nullptr;
 String networkStepText(){const char *step=cancelNet?"Cancelling update":netPhase==1?"Joining Wi-Fi":netPhase==2?"Securing request":netPhase==4?"Receiving data":"Finishing / radio off";return String(step)+" / "+String((millis()-netStarted)/1000)+"s";}
-double now(){static uint32_t sampled=0;static double cached=0;uint32_t ms=millis();if(sampled&&ms-sampled<1000)return cached?cached+(ms-sampled)/1000.0:0;sampled=ms;cached=0;if(!(hardware&HW_RTC_ONLINE))return 0;struct tm t={};instance.rtc.getDateTime(&t);if(t.tm_year<120||t.tm_year>199)return 0;char iso[32];snprintf(iso,sizeof(iso),"%04d-%02d-%02dT%02d:%02d:%02dZ",t.tm_year+1900,t.tm_mon+1,t.tm_mday,t.tm_hour,t.tm_min,t.tm_sec);cached=dreadspace::parseUTC(iso);return cached;}
+// Share the UTC RTC cache with the header; manual clock edits invalidate it immediately.
+double now(){return double(displayEpoch());}
 String utc(double epoch,bool date=false){return displayStamp(int64_t(epoch),date,!date);}
 String path(const String &name){return "/DreadPagerAlpha/space-v1/"+name;}
 bool atomicSave(const String &name,const uint8_t *data,size_t size){if(!sdReady)return false;SD.mkdir("/DreadPagerAlpha");SD.mkdir("/DreadPagerAlpha/space-v1");String target=path(name),temp=target+".new",previous=target+".previous";File f=SD.open(temp,FILE_WRITE);if(!f)return false;bool ok=f.write(data,size)==size;f.flush();f.close();if(!ok){SD.remove(temp);return false;}SD.remove(previous);if(SD.exists(target)&&!SD.rename(target,previous)){SD.remove(temp);return false;}if(!SD.rename(temp,target)){if(SD.exists(previous))SD.rename(previous,target);return false;}return true;}
