@@ -20,7 +20,7 @@ void renderSpaceImage(){using namespace space;
  if(!pixels){deviceBody("Image display memory unavailable",offset);return;}
  if(spacePhotoGeneration!=imageGeneration||spacePhotoFull!=fullImage){for(int y=0;y<height;y++)for(int x=0;x<width;x++)pixels[y*stride+x]=gps565(fullImage?BG:PANEL);double scale=min(double(width)/imageWidth,double(height)/imageHeight);int w=max(1,int(imageWidth*scale)),h=max(1,int(imageHeight*scale)),left=(width-w)/2,top=(height-h)/2;for(int y=0;y<h;y++)for(int x=0;x<w;x++)pixels[(top+y)*stride+left+x]=imagePixels[(y*imageHeight/h)*imageWidth+x*imageWidth/w];spacePhotoGeneration=imageGeneration;spacePhotoFull=fullImage;}
  if(fullImage){lv_obj_remove_flag(spaceBackdrop,LV_OBJ_FLAG_HIDDEN);lv_obj_remove_flag(spacePhoto,LV_OBJ_FLAG_HIDDEN);lv_obj_invalidate(spacePhoto);}else{lv_obj_remove_flag(spaceCanvas,LV_OBJ_FLAG_HIDDEN);lv_obj_invalidate(spaceCanvas);labelText(spaceInfo,imageNames[imageIndex]);lv_obj_remove_flag(spaceInfo,LV_OBJ_FLAG_HIDDEN);String stamp=imageStamp(imageIndex);if(!netBusy&&!updateNote)labelText(notice,stamp.c_str());else if(updateNote&&!netBusy)labelText(spaceInfo,(String(imageNames[imageIndex])+" / "+stamp).c_str());}
- labelText(navigationHint,"WHEEL  Previous / next image");labelText(footer,fullImage?"PRESS  Fit / BACK Gallery":"PRESS  Fullscreen / BACK Gallery");
+ labelText(navigationHint,"WHEEL  Previous / next image");labelText(footer,netBusy?"PRESS  Cancel / BACK Gallery":fullImage?"PRESS  Fit / BACK Gallery":"PRESS  Fullscreen / BACK Gallery");
  if(fullImage&&(netBusy||updateNote))labelText(navigationHint,status.c_str());
 }
 void renderSpaceUI(){using namespace space;if(view==CLOSED)return;
