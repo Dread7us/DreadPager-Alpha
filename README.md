@@ -15,7 +15,7 @@
 
 *Original project illustration. See actual device framebuffer captures below.*
 
-[On the device](#on-the-device) Â· [Features](#features) Â· [Build](#build-and-install) Â· [Satellites](docs/SATELLITES.md) Â· [Customize](docs/CONFIGURATION.md) Â· [Recovery](docs/RECOVERY.md)
+[On the device](#on-the-device) Ã‚Â· [Features](#features) Ã‚Â· [Build](#build-and-install) Ã‚Â· [Satellites](docs/SATELLITES.md) Ã‚Â· [Customize](docs/CONFIGURATION.md) Ã‚Â· [Recovery](docs/RECOVERY.md)
 
 </div>
 
@@ -42,7 +42,7 @@ Actual framebuffer captures from a LilyGO T-LoRa Pager. Sample observer coordina
 | Bluetooth | BLE discovery, advertisement inspection, bounded advertising lab presets; disabled at boot |
 | GNSS | Labeled constellation sky plot, signal bars, fresh-fix handling, SD track logging |
 | Satellites | SGP4 ISS position, sky arc and longitude/latitude track grid, up to eight upcoming geometric passes, configurable lead alerts |
-| Earth images | GOES-East/West GeoColor and NASA MODIS daily composites; verified HTTPS and offline cache |
+| Earth images | GOES-East/West GeoColor and NASA MODIS daily composites; verified HTTPS, bounded automatic retries, and offline cache |
 | LoRa | SX1262 receive diagnostics, RSSI sweep and waterfall, tunable signal-strength tone and volume |
 | NFC | Native reader diagnostics and tag summaries; no universal credential cloning claim |
 | Storage | Session/survey/track exports; read-only local Wi-Fi file sharing with a fresh access password |

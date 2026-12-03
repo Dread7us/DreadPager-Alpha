@@ -12,7 +12,7 @@ void spaceLine(int x0,int y0,int x1,int y1,uint32_t color){int dx=abs(x1-x0),sx=
 void spaceRing(int cx,int cy,int r,uint32_t color){for(int d=0;d<360;d++){double a=d*0.01745329252;spacePixel(cx+lround(r*sin(a)),cy-lround(r*cos(a)),color);}}
 void renderSpaceImage(){using namespace space;
  labelText(heading,"SATELLITE IMAGE GALLERY");bool updateNote=!imageUpdateNotice[imageIndex].isEmpty();
- labelText(mode,netBusy?(netPhase==1?"CONNECTING":netPhase==4?"RECEIVING":netPhase==3?"CLOSING":"SECURE"):decodedImage==imageIndex?(updateNote?"CACHED !":"CACHED"):"EMPTY");
+ labelText(mode,netBusy?(netPhase==1?"CONNECTING":netPhase==4?"RECEIVING":netPhase==3?"CLOSING":netPhase==5?"RETRY":"SECURE"):decodedImage==imageIndex?(updateNote?"CACHED !":"CACHED"):"EMPTY");
  lv_obj_set_style_text_color(mode,lv_color_hex(netBusy||updateNote?AMBER:GREEN),0);
  String status=netBusy?networkStepText():updateNote?imageUpdateNotice[imageIndex]:message;labelText(notice,status.c_str());
  if(decodedImage!=imageIndex||!imagePixels){if(imageIndex==3&&!observer.valid){deviceBody("Regional imagery needs a location.\nBack to Satellites > Observer.\nUse GPS or manual coordinates.\nGlobal images need no location.",offset);labelText(footer,"BACK  Gallery / set Observer");return;}deviceBody(String(imageNames[imageIndex])+"\nNo decoded image in cache\nPress to download over Wi-Fi\nBack returns to gallery",offset);labelText(footer,netBusy?"PRESS Cancel / BACK Gallery":"PRESS  Download / BACK Gallery");return;}

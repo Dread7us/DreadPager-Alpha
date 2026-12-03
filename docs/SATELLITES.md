@@ -1,9 +1,9 @@
 # Satellites
 
-Open **Tools â†’ Satellites / ISS**, or **GPS â†’ Satellites / ISS**. Use the wheel and press; Back returns through the menu.
+Open **Tools Ã¢â€ â€™ Satellites / ISS**, or **GPS Ã¢â€ â€™ Satellites / ISS**. Use the wheel and press; Back returns through the menu.
 
-1. Set a fresh GPS observer or enter latitude, longitude and optional altitude in your selected altitude unit. Settings → Units / date & time controls local time, date format, and measurement units across the app; the internal hardware clock remains UTC.
-2. Configure a 2.4 GHz Wi-Fi profile under Satellites â†’ Wi-Fi setup. Password entry is masked, with an optional Show/Hide action on the wheel so you can verify typing directly on the device. Connection occurs only for an update or explicit connection test. The Test row shows Testing, CONNECTED or FAILED; the result line explains failure and confirms that Wi-Fi is turned off after a successful check. The saved network name is visible; the password is not.
+1. Set a fresh GPS observer or enter latitude, longitude and optional altitude in your selected altitude unit. Settings â†’ Units / date & time controls local time, date format, and measurement units across the app; the internal hardware clock remains UTC.
+2. Configure a 2.4 GHz Wi-Fi profile under Satellites Ã¢â€ â€™ Wi-Fi setup. Password entry is masked, with an optional Show/Hide action on the wheel so you can verify typing directly on the device. Connection occurs only for an update or explicit connection test. The Test row shows Testing, CONNECTED or FAILED; the result line explains failure and confirms that Wi-Fi is turned off after a successful check. The saved network name is visible; the password is not.
 3. Choose Update ISS orbit. The app validates the CelesTrak CSV and ISS catalog ID 25544 before replacing its cache.
 4. Open Live ISS or Upcoming passes. Sky view is north up; wheel/press switches to a longitude/latitude track grid. A position below the horizon is labeled numerically and not drawn as an overhead satellite.
 5. Optionally enable 1, 5, or 10 minute lead alerts and select the minimum elevation. Alerts follow the global haptics setting. These are geometric predictions; sunlight and optical visibility are not calculated.
@@ -49,4 +49,15 @@ python -m pip install pyserial
 python tools/import_orbit.py --port YOUR_PORT --file your-iss-data.csv
 ```
 
-The Pager checks the ISS ID, epoch, size and cache write before accepting it. This command cannot write arbitrary files. Keep the internal UTC clock correct using Settings → Units / date & time → Set date / time (entered in your selected local zone), or Sync clock from GPS when fresh satellite time is available.
+The Pager checks the ISS ID, epoch, size and cache write before accepting it. This command cannot write arbitrary files. Keep the internal UTC clock correct using Settings â†’ Units / date & time â†’ Set date / time (entered in your selected local zone), or Sync clock from GPS when fresh satellite time is available.
+
+
+## Weak-link recovery
+
+A requested image/orbit update makes at most **three attempts**, with approximately **3- and 9-second pauses** plus small jitter between attempts. Wi-Fi is fully stopped and its shutdown acknowledged before each pause; idle Bluetooth is restored when the complete job ends. The display shows the attempt count and retry countdown, with the previous cached picture still available. Retries are on demand, not a background polling service.
+
+The job has a shared 180-second scheduling budget, a 60-second maximum body window, and a 20-second no-progress limit. TCP, TLS and header operations also have bounded SDK timeouts, reduced near the end of the job budget; an in-progress DNS/secure-connect operation can finish its own bounded call before cancellation is processed. Body reads check absolute deadlines even if a slow trickle keeps the socket active. Zero-byte reads now raise a stream error when cancelled, stalled or expired instead of bypassing the deadline. Cancel stops future attempts and interrupts retry pauses immediately; partial bodies are discarded and never replace the cache.
+
+Timeouts, connection loss, incomplete bodies, HTTP408 and selected HTTP5xx responses can retry. Explicit authentication rejection, certificate/other non-transient TLS errors, permanent HTTP errors, oversized content and allocation failures stop the job. HTTP429 and503 honor a valid numeric Retry-After minimum; missing/unsupported rate-limit hints use a conservative fifteen-minute cooldown instead of an immediate retry. A failed image job then has at least a one-minute cooldown; the independent connection test remains a single attempt.
+
+USB diagnostics expose `SPACE_ATTEMPT` (attempt number, transferred/expected bytes, result and phase timings), `SPACE_RETRY`, and `SPACE_RETRY_RESULT`. They omit passwords and image-region coordinates. Retries improve intermittent delivery but cannot guarantee service when the radio link is unusable.

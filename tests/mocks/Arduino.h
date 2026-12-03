@@ -20,7 +20,7 @@ struct MockHardwareSerial {
 inline MockHardwareSerial mockHardware;
 inline uint32_t millis(){return fakeTicks;}
 inline void delay(uint32_t n){fakeTicks+=n;if(mockHardware.drain)mockHardware.pending=0;}
-class Print {public:virtual~Print()=default;virtual size_t write(uint8_t)=0;virtual size_t write(const uint8_t*,size_t)=0;
+class Print {int writeError=0;protected:void setWriteError(int error=1){writeError=error;}public:int getWriteError()const{return writeError;}void clearWriteError(){writeError=0;}virtual~Print()=default;virtual size_t write(uint8_t)=0;virtual size_t write(const uint8_t*,size_t)=0;
  size_t write(const char *s){return write((const uint8_t*)s,strlen(s));}
  size_t printf(const char *format,...){char b[2048];va_list args;va_start(args,format);int n=vsnprintf(b,sizeof(b),format,args);va_end(args);assert(n>=0&&n<int(sizeof(b)));return write((const uint8_t*)b,size_t(n));}
 };
