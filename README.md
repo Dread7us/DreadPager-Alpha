@@ -15,7 +15,7 @@
 
 *Original project illustration. See actual device framebuffer captures below.*
 
-[On the device](#on-the-device) · [Features](#features) · [Build](#build-and-install) · [Satellites](docs/SATELLITES.md) · [Customize](docs/CONFIGURATION.md) · [Recovery](docs/RECOVERY.md)
+[On the device](#on-the-device) Â· [Features](#features) Â· [Build](#build-and-install) Â· [Satellites](docs/SATELLITES.md) Â· [Customize](docs/CONFIGURATION.md) Â· [Recovery](docs/RECOVERY.md)
 
 </div>
 
@@ -30,13 +30,14 @@ Actual framebuffer captures from a LilyGO T-LoRa Pager. Sample observer coordina
 <table>
 <tr><td align="center"><img src="docs/assets/overview.png" width="480" alt="DreadPager system overview"><br><b>Overview</b><br>Hardware status and a consistent field-console layout.</td><td align="center"><img src="docs/assets/satellites.png" width="480" alt="Satellites menu"><br><b>Satellites</b><br>ISS passes, alerts, observer settings, and image gallery.</td></tr>
 <tr><td align="center"><img src="docs/assets/iss-sky.png" width="480" alt="ISS predicted sky view"><br><b>ISS sky view</b><br>North-up predicted pass arc with azimuth and elevation.</td><td align="center"><img src="docs/assets/gallery-earth.png" width="480" alt="Satellite image gallery"><br><b>Earth imagery</b><br>NOAA and NASA downloads with offline microSD caching.</td></tr>
+<tr><td align="center"><img src="docs/assets/units-clock.png" width="480" alt="Wheel-driven unit and clock preferences"><br><b>Your units. Your time.</b><br>Imperial, metric, local dates, time zones, and a persistent header clock.</td><td align="center"><img src="docs/assets/nasa-daily.png" width="480" alt="NASA daily composite with formatted observation date"><br><b>Dated satellite imagery</b><br>Observation dates stay visible, including the UTC day of daily composites.</td></tr>
 </table>
 
 ## Features
 
 | Area | What is implemented |
 |---|---|
-| Interface | Native display and keyboard; wheel selection and press actions; Back returns through menus to Overview; configurable wheel direction |
+| Interface | Native display and keyboard; wheel selection and press actions; Back returns through menus to Overview; configurable wheel direction; bounded single-line text and a two-row status header |
 | Wi-Fi | 2.4 GHz AP survey, channel/RSSI views, selected-BSSID passive analysis and PCAP recording |
 | Bluetooth | BLE discovery, advertisement inspection, bounded advertising lab presets; disabled at boot |
 | GNSS | Labeled constellation sky plot, signal bars, fresh-fix handling, SD track logging |
@@ -45,7 +46,8 @@ Actual framebuffer captures from a LilyGO T-LoRa Pager. Sample observer coordina
 | LoRa | SX1262 receive diagnostics, RSSI sweep and waterfall, tunable signal-strength tone and volume |
 | NFC | Native reader diagnostics and tag summaries; no universal credential cloning claim |
 | Storage | Session/survey/track exports; read-only local Wi-Fi file sharing with a fresh access password |
-| Power | Hold middle BOOT for Restart / Power off / Screen off; keyboard follows display; configurable idle sleep; USB wake and timed keep-awake |
+| Preferences | Imperial/metric presets; independent distance, altitude, speed and temperature; local date/time formats, time zones and manual clock entry |
+| Power | Hold middle BOOT for Restart / Power off / Screen off; keyboard follows display; battery idle sleep; USB standby stays reachable without a diagnostic lease |
 | Battery | Stock 1500 mAh gauge capacity support and charging diagnostics |
 
 The LoRa sweep is a stepped RSSI tool, not an SDR or calibrated laboratory spectrum analyzer. Its audio is a signal-strength tone, not demodulated radio audio. The SX1262 does not receive ISS voice, SSTV, video, or satellite weather images. The gallery uses internet imagery. Use radio testing only on equipment and networks you are authorized to test.
@@ -83,7 +85,7 @@ No owner-specific firmware dump, recovery image, saved Wi-Fi profile, or preconf
 | Leftmost bottom RST | Hardware reset |
 | Rightmost bottom POWER | Wake from full battery-powered shutdown; hold about one second |
 
-USB power prevents complete electrical shutdown; firmware uses sleep in that case. Manual Power off does not arm satellite wake alarms. Automatic idle sleep can wake for an enabled upcoming ISS alert.
+USB-powered automatic standby keeps the serial connection available while the screen and keyboard turn off. On battery, automatic idle sleep can wake for an enabled upcoming ISS alert. Explicit Power off still enters shutdown/sleep, disconnects USB, and does not arm satellite wake alarms; wake it using the hardware button.
 
 ## Configure it your way
 
