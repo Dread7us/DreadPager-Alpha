@@ -6,7 +6,7 @@ enum class Section {Settings,Tools,Satellites,Gallery,WiFi,Observer,Alerts};
 inline constexpr const char *settings[]={
  "Mute scheduled alerts; previews still work", "Warn before the battery gets too low",
  "Choose which way the thumbwheel moves", "Keyboard light always follows the screen",
- "Sleep after the screen has been off", "Restart, power off, or just darken screen",
+ "Battery sleeps; USB standby stays reachable", "Restart, power off, or just darken screen",
  "Open battery, files, clock, and help", "Adjust display brightness with the wheel",
  "Vibrate when a survey completes", "Blank the display after inactivity",
  "Quiet tips follow your selected control", "Choose units, local date, time, and zone", "Return to the module list"};

@@ -12,6 +12,10 @@ int keyboardLightMode=0;
 bool idleSleepEnabled=true,idleSleepRequested=false;
 uint32_t lastUserInput=0,screenOffSince=0;
 DreadWakeLease usbWakeLease;uint32_t usbWakeChecked=0;
+// USB-powered standby keeps CDC reachable; only automatic deep sleep is blocked.
+// Cache the charger read so dark-screen standby adds at most one I2C read/second.
+bool usbStandbyPowered=false;uint32_t usbStandbyChecked=0;
+bool usbStandbyPresent(bool force=false){uint32_t now=millis();if(force||!usbStandbyChecked||now-usbStandbyChecked>=1000){usbStandbyChecked=now;usbStandbyPowered=instance.getChargeStatus().vbusPresent;}return usbStandbyPowered;}
 RTC_DATA_ATTR int idleResumePage=-1;
 constexpr int SETTINGS_COUNT=int(dreadhelp::catalog(dreadhelp::Section::Settings).size);
 void applyKeyboardLighting() {
@@ -58,6 +62,7 @@ void handleBootClick(Button2 &) { userInteraction();wakeScreen(); }
 void printPowerStatus() {
     Serial.printf("POWER menu=%d selected=%d screen_off=%d pending=%d busy=%d brightness=%u\n",powerMenuOpen,powerSelection,screenOff,pendingPower,powerBusy,(unsigned)instance.getBrightness());
     Serial.printf("ENERGY_CONFIG cpu_mhz=%u idle_cpu=%d auto_screen=%d radio_sleep=%d paints=%lu skipped=%lu bench=%d\n",getCpuFrequencyMhz(),idleCpuEnabled,autoScreenOffSeconds,radioAsleep,(unsigned long)uiPaints,(unsigned long)uiPaintsSkipped,energyBenchmark);
+    Serial.printf("POWER_USB present=%d auto_sleep_blocked=%d manual_poweroff_available=1\n",usbStandbyPresent(),usbStandbyPowered);
     Serial.printf("LIGHT mode=%d keyboard=%u idle_sleep=%d idle_busy=%lu input_age=%lu off_age=%lu\n",keyboardLightMode,(unsigned)instance.kb.getBrightness(),idleSleepEnabled,(unsigned long)idleBusyMask(),(unsigned long)(millis()-lastUserInput),(unsigned long)(screenOff?millis()-screenOffSince:0));
 }
 bool navigatePower(int delta) {
@@ -77,6 +82,7 @@ bool activatePower() {
 }
 void processPowerAction() {
     if(pendingPower<0) return;
+    if(idleSleepRequested&&usbStandbyPresent(true)){idleSleepRequested=false;pendingPower=-1;Serial.println("POWER_IDLE_SLEEP cancelled=USB_standby");return;}
     if(pendingPower==2) {
         pendingPower=-1;wakeBrightness=instance.getBrightness();if(!wakeBrightness)wakeBrightness=12;
         instance.setBrightness(0);screenOff=true;screenOffSince=millis();applyKeyboardLighting();Serial.println("POWER_SCREEN on=0");return;
@@ -116,12 +122,12 @@ void processPowerAction() {
     ESP.restart();
 }
 void processIdleLighting() {
-    if(usbWakeLease.remaining(millis())&&millis()-usbWakeChecked>=1000){usbWakeChecked=millis();usbWakeLease.refresh(millis(),instance.getChargeStatus().vbusPresent);}
+    if(usbWakeLease.remaining(millis())&&millis()-usbWakeChecked>=1000){usbWakeChecked=millis();usbWakeLease.refresh(millis(),usbStandbyPresent());}
     applyKeyboardLighting();
     if(energyBenchmark)return;
     if(!screenOff&&autoScreenOffSeconds&&!activeLiveView()&&!powerMenuOpen&&!powerBusy&&pendingPower<0&&!consoleReading&&!Serial.available()&&millis()-lastUserInput>=uint32_t(autoScreenOffSeconds)*1000){wakeBrightness=instance.getBrightness();if(!wakeBrightness)wakeBrightness=screenBrightness;instance.setBrightness(0);screenOff=true;screenOffSince=millis();applyKeyboardLighting();Serial.println("POWER_AUTO_SCREEN off=1");}
     boostActiveCpu();
-    if(screenOff&&idleSleepEnabled&&!powerBusy&&pendingPower<0&&millis()-screenOffSince>=60000&&!idleBusyMask()&&digitalRead(0)==HIGH) {
+    if(screenOff&&idleSleepEnabled&&!powerBusy&&pendingPower<0&&millis()-screenOffSince>=60000&&!idleBusyMask()&&!usbStandbyPresent()&&digitalRead(0)==HIGH) {
         idleSleepRequested=true;idleResumePage=page;pendingPower=1;
         Serial.println("POWER_IDLE_SLEEP idle_ms=60000");
     }
