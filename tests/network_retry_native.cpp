@@ -22,7 +22,8 @@ int main(){using namespace dreadnet;
  fakeTicks=0;BoundedDownloadBuffer aborted(10,stopped,60000,20000);stopped=true;assert(aborted.write(bytes,0)==0&&aborted.getWriteError());stopped=false;
  fakeTicks=0;BoundedDownloadBuffer complete(10,stopped,60000,20000);assert(complete.write(bytes,3)==3);auto owned=complete.release();assert(owned&&complete.data==nullptr&&owned[0]==1&&owned[2]==3);free(owned);
  failAllocation=true;BoundedDownloadBuffer unavailable(10,stopped,60000,20000);assert(!unavailable.data&&unavailable.getWriteError());assert(unavailable.write(bytes,0)==0);failAllocation=false;
- fakeTicks=0;BudgetSecureClient trickle(stopped,0,180000);trickle.beginBody(5000);for(int i=0;i<5000;i++)assert(trickle.read(bytes,1)==1);assert(trickle.read(bytes,1)==-1&&trickle.available()==0&&trickle.connected()==0);
+ fakeTicks=0;BudgetSecureClient trickle(stopped,0,180000);trickle.beginBody(5000);for(int i=0;i<5000;i++)assert(trickle.read(bytes,1)==1);assert(trickle.read(bytes,1)==-1&&trickle.available()==0&&trickle.connected()==0&&trickle.readBudgetExpired());
  fakeTicks=0;BudgetSecureClient jobClock(stopped,0,10000);assert(jobClock.available()==1);fakeTicks=10000;assert(jobClock.read()==-1&&jobClock.connected()==0);
  fakeTicks=0;BudgetSecureClient cancelledRead(stopped,0,180000);stopped=true;assert(cancelledRead.read()==-1&&cancelledRead.available()==0);stopped=false;
+ fakeTicks=0;BoundedDownloadBuffer waiting(10,stopped,60000,20000);assert(waiting.write(bytes,0)==0&&!waiting.getWriteError()&&fakeTicks==1);
 }

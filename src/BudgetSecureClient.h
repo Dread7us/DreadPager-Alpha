@@ -11,6 +11,7 @@ class BudgetSecureClient:public NetworkClientSecure {
  bool expired()const{return cancelled.load()||!dreadnet::remaining(millis(),jobStart,jobLimit)||(bodyActive&&!dreadnet::remaining(millis(),bodyStart,bodyLimit));}
 public:
  BudgetSecureClient(std::atomic<bool> &cancel,uint32_t start,uint32_t limit):cancelled(cancel),jobStart(start),jobLimit(limit){}
+ bool readBudgetExpired()const{return expired();}
  void beginBody(uint32_t limit){bodyStart=millis();bodyLimit=limit;bodyActive=true;}
  int read(uint8_t *buffer,size_t size)override{return expired()?-1:NetworkClientSecure::read(buffer,size);}
  int read()override{uint8_t c;return read(&c,1)>0?c:-1;}

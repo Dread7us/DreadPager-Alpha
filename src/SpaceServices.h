@@ -108,7 +108,7 @@ void networkAttempt(const Request &request,Result &result){
      // on a zero-byte write, avoiding the SDK's otherwise endless empty reads.
      String encoding=http.header("Transfer-Encoding");encoding.toLowerCase();client.setTimeout(encoding.indexOf("chunked")>=0?5000:1000);
      client.beginBody(bodyLimit);uint32_t bodyStarted=millis();result.bodyCode=http.writeToStream(&sink);result.bodyMs=millis()-bodyStarted;result.bytes=sink.size;
-     if(result.bodyCode>0&&sink.size&&!cancelNet&&jobRemaining()&&(result.expected<0||sink.size==size_t(result.expected))){
+     if(result.bodyCode>0&&sink.size&&!client.readBudgetExpired()&&sink.failure()==dreadnet::BodyFailure::None&&!cancelNet&&jobRemaining()&&(result.expected<0||sink.size==size_t(result.expected))){
       result.data=sink.release();result.size=result.bytes;result.ok=true;result.failure=dreadnet::Failure::None;snprintf(result.observed,sizeof(result.observed),"%s",http.header("Last-Modified").c_str());if(request.provider>=2&&request.job==2){const char *date=strstr(request.url,"&TIME=");if(date)snprintf(result.observed,sizeof(result.observed),"Daily composite / %.10s",date+6);}
      }else if(cancelNet){result.failure=dreadnet::Failure::Cancelled;strcpy(result.error,"Update cancelled");}
      else if(!jobRemaining()){result.failure=dreadnet::Failure::Budget;strcpy(result.error,"Update time budget reached");}

@@ -17,7 +17,8 @@ public:
   // HTTPClient can call write with zero bytes after a socket timeout. Mark
   // an error even then, so stalled reads cannot bypass cancellation/deadlines.
   if(!data||!guard.accept(millis(),n,cancelled.load())){setWriteError();return 0;}
-  if(n)memcpy(data+size,p,n);size+=n;data[size]=0;return n;
+  if(n)memcpy(data+size,p,n);else delay(1); // Let idle/watchdog tasks run while waiting for data.
+  size+=n;data[size]=0;return n;
  }
  uint8_t *release(){uint8_t *p=data;data=nullptr;return p;}
  dreadnet::BodyFailure failure()const{return guard.failure();}
