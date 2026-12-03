@@ -29,7 +29,7 @@ Actual framebuffer captures from a LilyGO T-LoRa Pager. Sample observer coordina
 
 <table>
 <tr><td align="center"><img src="docs/assets/overview.png" width="480" alt="DreadPager system overview"><br><b>Overview</b><br>Hardware status and a consistent field-console layout.</td><td align="center"><img src="docs/assets/satellites.png" width="480" alt="Satellites menu"><br><b>Satellites</b><br>ISS passes, alerts, observer settings, and image gallery.</td></tr>
-<tr><td align="center"><img src="docs/assets/iss-sky.png" width="480" alt="ISS predicted sky view"><br><b>ISS sky view</b><br>North-up predicted pass arc with azimuth and elevation.</td><td align="center"><img src="docs/assets/gallery.png" width="480" alt="Satellite image gallery"><br><b>Earth imagery</b><br>NOAA and NASA downloads with offline microSD caching.</td></tr>
+<tr><td align="center"><img src="docs/assets/iss-sky.png" width="480" alt="ISS predicted sky view"><br><b>ISS sky view</b><br>North-up predicted pass arc with azimuth and elevation.</td><td align="center"><img src="docs/assets/gallery-earth.png" width="480" alt="Satellite image gallery"><br><b>Earth imagery</b><br>NOAA and NASA downloads with offline microSD caching.</td></tr>
 </table>
 
 ## Features

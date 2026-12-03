@@ -1,6 +1,6 @@
 # Validation record
 
-v0.5.0 alpha, original SX1262 Pager target. The update has been installed and flash segments independently verified. Gallery networking checks and final tuning are still in progress; they are not claimed as completed below.
+v0.5.0 alpha, original SX1262 Pager target. The update has been installed and flash segments independently verified. The NOAA image gallery has been downloaded, decoded, displayed and cached on the device. Saved home-network authentication still needs owner confirmation.
 
 Completed automated checks:
 
@@ -19,7 +19,7 @@ Limits: geometric pass prediction does not calculate optical visibility, guarant
 - Five upcoming passes computed for a public Greenwich test observer; all rise/set and peak elevations independently checked with Skyfield within 0.02 degrees.
 - Live sky view, longitude/latitude track grid, pass list, gallery menu and Back navigation captured from the real framebuffer.
 - The orbit parser stack overflow found during initial device testing was fixed by moving temporary parser objects to allocated storage; the successful retest reported stack margin remaining.
-- Saved system Wi-Fi profile did not connect. A configured network is required before on-device HTTPS image downloading can be verified.
+- The saved home profile reported a security-handshake timeout. A separate temporary WPA2 hotspot successfully validated the HTTPS gallery.
 
 The screenshots use a public test observer. Set your own GPS/manual observer for useful local pass predictions. Actual future-pass haptic delivery and satellite reception are not established by the numerical checks.
 
@@ -29,5 +29,9 @@ The screenshots use a public test observer. Set your own GPS/manual observer for
 - The native backpressure check passes for a full host queue, complete framebuffer export, timeout and clock wrap.
 - A live 25-second test with the USB reader closed measured a maximum main-loop cycle of 178 ms.
 - A temporary WPA2 hotspot connection succeeded. The saved home profile reported a four-way security handshake timeout; its password must be checked privately on the device. That result does not establish a broken radio.
-- An internal-memory TLS baseline reproduced X509 allocation failure. External RAM allocation is enabled; end-to-end gallery downloading remains under validation.
+- An internal-memory TLS baseline reproduced X509 allocation failure. External RAM allocation is enabled. Releasing the idle Bluetooth controller during exclusive Wi-Fi jobs increased pre-TLS free internal memory from about 10 KB to 72 KB. All three global image sources then returned HTTP 200, decoded and cached successfully; the Bluetooth controller reported successful restoration after each job.
 - The haptic driver accepted a Strong Buzz preview. Physical vibration still needs owner confirmation; driver acknowledgment alone does not prove motor movement.
+
+- NOAA GOES-West and GOES-East produced visible Earth images on the Pager (339 × 339 source pixels). NASA GIBS returned a valid 512 × 256 JPEG; the requested previous-day composite was largely blank. Successful transport does not guarantee provider coverage.
+- All four native checks passed locally; GitHub source/secret validation passed for commit d39636f. The hosted firmware build is recorded separately in Actions.
+- A passive BLE survey completed after the Wi-Fi jobs and found nearby advertisers. All three global image caches reopened after a restart with the hotspot off. The 60-second screen timeout was restored and verified.

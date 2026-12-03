@@ -30,7 +30,7 @@ HTTPS validates public CA roots. Custom hosts need a trusted chain supported by 
 
 The Test row reports success or a specific failure. A security-handshake timeout means password verification did not finish. Check the password privately with the entry screen's Show/Hide action, then save and test again. Network names alone do not identify their radio band; choose an access point seen by the device's 2.4 GHz survey. A joined-network/IP timeout is a different problem from rejected credentials.
 
-Secure downloads prefer PSRAM for TLS working memory, preserving scarce internal memory for the Wi-Fi driver. The radio stays awake only during the bounded connection/download job and is switched off when it finishes. Download errors remain separate from Wi-Fi connection-test results.
+Secure downloads prefer PSRAM for TLS working memory, preserving scarce internal memory for the Wi-Fi driver. The radio stays awake only during the bounded connection/download job and is switched off when it finishes. Idle Bluetooth is temporarily deinitialized without deleting its scan/advertising objects, then restored after the exclusive Wi-Fi job. Active Bluetooth tools block these updates. Download errors remain separate from Wi-Fi connection-test results.
 
 ## Haptic alerts
 
