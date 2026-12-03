@@ -26,3 +26,4 @@ captures/
 *.log
 *.cache
 *.zip
+dist-firmware/

@@ -15,6 +15,8 @@ If deep sleep has disconnected USB, a command cannot reach the device. Briefly p
 
 Keep recovery files private and off GitHub. A full flash dump can contain Wi-Fi credentials, device keys, personal settings and filesystem data. An SD backup can include location tracks and captured traffic.
 
+Successful main-branch firmware builds retain a downloadable package in GitHub Actions for 30 days. `BUILD.json` records the source commit, SX1262 target, file sizes and SHA-256 hashes; `SHA256SUMS` lists the checksums. These packages contain clean source-built images and symbols, never device readbacks or saved user settings. Match the hardware and verify the package before installation; keep a separate recovery backup.
+
 ## Before flashing
 
 1. Verify the exact board and radio variant. Identify the intended serial port; never select another connected ESP32 by guesswork.
