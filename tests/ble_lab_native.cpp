@@ -15,6 +15,7 @@ struct {bool running=false,scanActive=false;} recon;
 bool spectrum=false;
 bool spectrumIsRunning(){return spectrum;}
 bool spaceNetworkBusy(){return false;}
+bool discoveryBusy(){return false;}
 struct SerialMock {template<typename... A>void printf(const char *f,A... a){std::printf(f,a...); }void println(){std::puts("");} } Serial;
 enum class NimBLETxPowerType{Advertise};
 constexpr int BLE_GAP_CONN_MODE_NON=0,BLE_GAP_DISC_MODE_NON=0;

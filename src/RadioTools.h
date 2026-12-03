@@ -21,7 +21,7 @@ char consoleLine[128];size_t consoleLength=0;bool consoleReading=false;
 
 void clearToolFocus() { if(bleLabActive)bleLabStop("Left Bluetooth module");bleLabFocus=false;bleLabConfirm=false;wifiFocus=false;bleFocus=false;bleDetail=false;wifiView=WIFI_TOOLS; }
 void startBleSurvey() {
-    if(spaceNetworkBusy()||bleLabActive||fileShareActive||recon.running||recon.scanActive||spectrumIsRunning()) { bleText="Stop Wi-Fi / file sharing before BLE survey.";return; }
+    if(discoveryBusy()||spaceNetworkBusy()||bleLabActive||fileShareActive||recon.running||recon.scanActive||spectrumIsRunning()) { bleText="Stop Wi-Fi / file sharing before BLE survey.";return; }
     auto scan=NimBLEDevice::getScan();
     if(scan->isScanning()) return;
     scan->clearResults();scan->setActiveScan(false);scan->setMaxResults(50);
@@ -31,7 +31,7 @@ void startBleSurvey() {
 }
 bool navigateRadioTools(int delta) {
     if(page==1&&wifiFocus) {
-        if(wifiView==WIFI_TOOLS) wifiTool=(wifiTool+delta+10)%10;
+        if(wifiView==WIFI_TOOLS) wifiTool=(wifiTool+delta+11)%11;
         else if(wifiView==WIFI_TARGETS) wifiAPCursor=(wifiAPCursor+delta+visibleApCount()+1)%(visibleApCount()+1);
         else if(wifiView==WIFI_CLIENTS) wifiClientCursor=(wifiClientCursor+delta+recon.stationCount+1)%(recon.stationCount+1);
         lastPaint=0;return true;
@@ -39,7 +39,7 @@ bool navigateRadioTools(int delta) {
     if(page==2&&bleLabFocus){if(!bleLabActive){bleLabConfirm=false;bleLabRow=(bleLabRow+delta+5)%5;}lastPaint=0;return true;}
     if(page==2&&bleFocus) {
         if(bleDetail)bleDetailOffset=constrain(bleDetailOffset+delta,0,32);
-        else bleCursor=(bleCursor+delta+max(0,bleCount)+3)%(max(0,bleCount)+3);
+        else bleCursor=(bleCursor+delta+max(0,bleCount)+4)%(max(0,bleCount)+4);
         lastPaint=0;return true;
     }
     return false;
@@ -48,7 +48,7 @@ bool activateRadioTools() {
     if(page==1) {
         if(!wifiFocus) { wifiFocus=true;wifiView=WIFI_TOOLS;wifiTool=0; }
         else if(wifiView==WIFI_TOOLS) {
-            if(spaceNetworkBusy()||bleLabActive){recon.message="Stop BLE advertising first";return true;}
+            if(discoveryBusy()||spaceNetworkBusy()||bleLabActive){recon.message="Stop BLE advertising first";return true;}
             if(NimBLEDevice::getScan()->isScanning()&&(wifiTool==0||(wifiTool==1&&!recon.apCount))){recon.message="Wait for BLE survey completion";return true;}
             if(fileShareActive&&(wifiTool==0||wifiTool==1||wifiTool==2||wifiTool==4)){recon.message="Stop file sharing before Wi-Fi tools";return true;}
             if(wifiTool==0) { recon.scan();wifiView=WIFI_TARGETS;wifiAPCursor=0; }
@@ -68,6 +68,7 @@ bool activateRadioTools() {
             else if(wifiTool==6){handleDeviceCommand("survey-export");recon.message=deviceMessage;}
             else if(wifiTool==7){if(!recon.targetBSSID.length())recon.message="Select target before enabling filter";else{wifiSSIDFilter=!wifiSSIDFilter;settings.putBool("wifi_filter",wifiSSIDFilter);wifiAPCursor=0;recon.message=wifiSSIDFilter?"Filter: "+recon.targetSSID:"Filter: all access points";}}
             else if(wifiTool==8){cycleAutoSurvey();recon.message=deviceMessage;}
+            else if(wifiTool==9)openDiscovery();
             else { wifiFocus=false; }
         } else if(wifiView==WIFI_TARGETS) {
             if(recon.scanActive||wifiAPCursor==visibleApCount()) wifiView=WIFI_TOOLS;
@@ -88,7 +89,8 @@ bool activateRadioTools() {
         } else if(bleDetail) bleDetail=false;
         else if(bleCursor==0) startBleSurvey();
         else if(bleCursor==1){bleLabFocus=true;bleLabRow=0;bleLabConfirm=false;}
-        else if(bleCursor==max(0,bleCount)+2) bleFocus=false;
+        else if(bleCursor==max(0,bleCount)+2) openDiscovery();
+        else if(bleCursor==max(0,bleCount)+3) bleFocus=false;
         else {bleDetail=true;bleDetailOffset=0;}
         lastPaint=0;return true;
     }
@@ -172,10 +174,11 @@ void gaugeEnsureCapacity() {
     }
 }
 void runConsoleLine(const String &line) {
+    if(discoveryConsole(line))return;
     if(spaceConsole(line))return;
     if(bleLabCommand(line))return;
     if(handleDeviceCommand(line))return;
-    if((spaceNetworkBusy()||bleLabActive)&&(line=="scan"||line=="monitor"||line=="pcap-start"||line.startsWith("gauge-capacity "))){Serial.println("RADIO_BUSY ble_tx");return;}
+    if((discoveryBusy()||spaceNetworkBusy()||bleLabActive)&&(line=="scan"||line=="monitor"||line=="pcap-start"||line.startsWith("gauge-capacity "))){Serial.println("RADIO_BUSY ble_tx");return;}
     if((line=="scan"||line=="monitor"||line=="pcap-start")&&NimBLEDevice::getScan()->isScanning()){Serial.println("RADIO_BUSY ble_scan");return;}
     if(fileShareActive&&(line=="scan"||line=="monitor"||line=="pcap-start")){Serial.println("RADIO_BUSY file_sharing");return;}
     if(line.startsWith("gauge-capacity ")&&(spectrumIsRunning()||recon.running||recon.scanActive||fileShareActive||receiving||nfc.isRunning()||NimBLEDevice::getScan()->isScanning())){Serial.println("GAUGE_CAPACITY busy");return;}

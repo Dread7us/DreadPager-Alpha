@@ -30,7 +30,7 @@ bool bleLabUpdate(){
 }
 bool bleLabStart(){
  if(bleLabActive)return !bleLabStopping;
- if(spaceNetworkBusy()||energyBenchmark||fileShareActive||recon.running||recon.scanActive||spectrumIsRunning()||autoSurveySeconds||NimBLEDevice::getScan()->isScanning()){
+ if(discoveryBusy()||spaceNetworkBusy()||energyBenchmark||fileShareActive||recon.running||recon.scanActive||spectrumIsRunning()||autoSurveySeconds||NimBLEDevice::getScan()->isScanning()){
   bleLabMessage="Stop Wi-Fi/BLE/Spectrum/auto jobs first";bleLabConfirm=false;return false;
  }
  auto adv=NimBLEDevice::getAdvertising();adv->stop();adv->enableScanResponse(false);

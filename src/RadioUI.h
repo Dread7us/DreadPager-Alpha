@@ -32,9 +32,9 @@ void renderRadioTools() {
         labelText(navigationHint,wifiFocus?"WHEEL  Select tool / item":"WHEEL / J K  Navigate     1-9  Jump");
         labelText(footer,wifiFocus?"PRESS  Select / Run":"PRESS  Enter Wi-Fi tools");
         if(wifiView==WIFI_TOOLS) {
-            const char *names[]={"Scan access points","Select target AP","Packet monitor","Observed clients","Record PCAP","Validate last PCAP","Export survey CSV","AP list filter","Auto passive survey","Back to modules"};
-            String metrics[]={String(recon.apCount)+" found",recon.targetSSID.length()?recon.targetSSID:String("None"),recon.running?"Running":"Stopped",String(recon.stationCount),recon.recording?"Recording":"Stopped","< Check","< Save",wifiSSIDFilter?"Target SSID":"All APs",autoSurveySeconds?String(autoSurveySeconds)+"s":"Off","< Back"};
-            int start=wifiFocus?constrain(wifiTool-2,0,4):0;
+            const char *names[]={"Scan access points","Select target AP","Packet monitor","Observed clients","Record PCAP","Validate last PCAP","Export survey CSV","AP list filter","Auto passive survey","Discovery / named devices","Back to modules"};
+            String metrics[]={String(recon.apCount)+" found",recon.targetSSID.length()?recon.targetSSID:String("None"),recon.running?"Running":"Stopped",String(recon.stationCount),recon.recording?"Recording":"Stopped","< Check","< Save",wifiSSIDFilter?"Target SSID":"All APs",autoSurveySeconds?String(autoSurveySeconds)+"s":"Off","< Open","< Back"};
+            int start=wifiFocus?constrain(wifiTool-2,0,5):0;
             for(int i=0;i<6;i++) {
                 int index=start+i;bool focused=wifiFocus&&wifiTool==index;
                 lv_obj_remove_flag(toolRows[i],LV_OBJ_FLAG_HIDDEN);
@@ -57,7 +57,7 @@ void renderRadioTools() {
                 for(int r=0;r<5&&start+r<=visible;r++) {
                     int i=start+r;
                     if(i==visible) radioRow(r,"Back to tools","< Back",wifiAPCursor==i);
-                    else {auto &ap=recon.aps[visibleApIndex(i)];radioRow(r,ap.ssid.length()?ap.ssid:"(hidden)",String(ap.rssi)+" / C"+String(ap.channel)+" "+recon.securityName(ap.security),wifiAPCursor==i);}
+                    else {auto &ap=recon.aps[visibleApIndex(i)];radioRow(r,deviceAlias(dreadassets::Kind::WiFiAP,ap.bssid,ap.ssid.length()?ap.ssid:"(hidden)"),String(ap.rssi)+" / C"+String(ap.channel)+" "+recon.securityName(ap.security),wifiAPCursor==i);}
                 }
             }
         } else if(wifiView==WIFI_PACKETS) {
@@ -72,7 +72,7 @@ void renderRadioTools() {
             for(int r=0;r<5&&start+r<=recon.stationCount;r++) {
                 int i=start+r;char mac[18];
                 if(i==recon.stationCount) radioRow(r,"Back to tools","< Back",wifiClientCursor==i);
-                else {auto &st=recon.stations[i];marauder::formatMacAddress(st.mac,mac);radioRow(r,mac,String(st.packets)+" / "+String(st.rssi)+" dBm",wifiClientCursor==i);}
+                else {auto &st=recon.stations[i];marauder::formatMacAddress(st.mac,mac);radioRow(r,deviceAlias(dreadassets::Kind::WiFiClient,mac,mac),String(st.packets)+" / "+String(st.rssi)+" dBm",wifiClientCursor==i);}
             }
         } else {
             if(wifiClientCursor<recon.stationCount) {
@@ -110,14 +110,15 @@ void renderRadioTools() {
             radioBody(textWindow(bleDetails[bleCursor-2],bleDetailOffset));labelText(navigationHint,"WHEEL  Scroll advertiser details");labelText(footer,"PRESS  Back to advertisers");
         } else {
             lv_obj_remove_flag(summary,LV_OBJ_FLAG_HIDDEN);labelFormat(summary,"%d BLE ADVERTISERS / PASSIVE",max(0,bleCount));
-            int count=max(0,bleCount);int total=count+3;
+            int count=max(0,bleCount);int total=count+4;
             int start=bleFocus?max(0,min(bleCursor-2,total-5)):0;
             for(int r=0;r<5&&start+r<total;r++) {
                 int i=start+r;
                 if(i==0) radioRow(r,"Rescan BLE","5 seconds",bleFocus&&bleCursor==i);
                 else if(i==total-1) radioRow(r,"Back to modules","< Back",bleFocus&&bleCursor==i);
+                else if(i==total-2)radioRow(r,"Discovery / named devices","< Open",bleFocus&&bleCursor==i);
                 else if(i==1)radioRow(r,"BLE spam / test presets","< Open",bleFocus&&bleCursor==i);
-                else {int d=i-2;radioRow(r,bleNames[d],bleMetrics[d],bleFocus&&bleCursor==i);}
+                else {int d=i-2;radioRow(r,deviceBLEAlias(d),bleMetrics[d],bleFocus&&bleCursor==i);}
             }
         }
     }

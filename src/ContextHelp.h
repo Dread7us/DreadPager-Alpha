@@ -16,7 +16,7 @@ inline constexpr const char *tools[]={
  "Browse files without formatting the card", "Share app files through a private hotspot",
  "Review recent survey counts", "Edit local time or sync a fresh GPS fix",
  "Read controls and step-by-step workflows", "Measure battery use with tasks stopped",
- "ISS passes, alerts, and internet imagery", "Return to the previous screen"};
+ "ISS passes, alerts, and internet imagery", "Name devices and compare signal strength", "Return to the previous screen"};
 inline constexpr const char *satellites[]={
  "Predicted ISS path; this is not radio RX", "Uses your time zone; location is needed",
  "Cached pictures open without Wi-Fi", "Fetch recent ISS orbit data on demand",

@@ -26,7 +26,7 @@ void applyKeyboardLighting() {
 void boostActiveCpu(){if(idleCpuReduced||getCpuFrequencyMhz()!=240){setCpuFrequencyMhz(240);idleCpuReduced=false;Serial.printf("CPU_ACTIVE mhz=%u\n",getCpuFrequencyMhz());}}
 void userInteraction() {if(energyBenchmark)cancelEnergyBench();boostActiveCpu();lastUserInput=millis();applyKeyboardLighting();}
 uint32_t idleBusyMask() {
-    return (usbWakeLease.remaining(millis())?32768:0)|(spaceWorking()?16384:0)|(bleLabActive?8192:0)|(recon.running?1:0)|(recon.scanActive?2:0)|(NimBLEDevice::getScan()->isScanning()?4:0)|
+    return (discoveryBusy()?65536:0)|(usbWakeLease.remaining(millis())?32768:0)|(spaceWorking()?16384:0)|(bleLabActive?8192:0)|(recon.running?1:0)|(recon.scanActive?2:0)|(NimBLEDevice::getScan()->isScanning()?4:0)|
         (spectrumRunning?256:0)|(fileShareActive?512:0)|(gpsTracking?1024:0)|(autoSurveySeconds?2048:0)|(energyBenchmark?4096:0)|(receiving?8:0)|(nfc.isRunning()?16:0)|(logging?32:0)|(page==3&&!spaceIsOpen()?64:0)|
         ((consoleReading||Serial.available())?128:0);
 }
@@ -96,7 +96,7 @@ void processPowerAction() {
     applyKeyboardLighting();
     powerStatusText=action==0?"Restarting...\nSaving settings and closing files.":"Powering off...\nSaving settings and closing files.";
     paint();lv_refr_now(nullptr);
-    spaceShutdown();autoSurveySeconds=0;if(bleLabActive)bleLabStop("Power cleanup");stopFileShare();stopGpsTrack();spectrumStop();recon.stop();
+    discoveryStop();spaceShutdown();autoSurveySeconds=0;if(bleLabActive)bleLabStop("Power cleanup");stopFileShare();stopGpsTrack();spectrumStop();recon.stop();
     if(recon.scanActive) {WiFi.scanDelete();recon.scanActive=false;}
     WiFi.mode(WIFI_OFF);
     auto scan=NimBLEDevice::getScan();if(scan->isScanning()) scan->stop();

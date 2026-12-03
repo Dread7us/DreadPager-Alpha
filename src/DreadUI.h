@@ -37,6 +37,7 @@ lv_obj_t *label(lv_obj_t *parent,int x,int y,int w,const char *text,uint32_t col
 #include "DeviceUI.h"
 #include "SpaceUI.h"
 #include "DisplaySettingsUI.h"
+#include "DiscoveryUI.h"
 void create() {
     auto root=lv_screen_active(); lv_obj_remove_style_all(root);
     lv_obj_set_style_bg_color(root,lv_color_hex(BG),0); lv_obj_set_style_bg_opa(root,LV_OPA_COVER,0);
@@ -190,6 +191,6 @@ void render(const String &text) {
     renderRadioTools();
     renderSpectrumUI();
     renderDeviceTools();renderSpaceUI();renderDisplaySettings();
-    renderPowerUI();
+    renderDiscovery();renderPowerUI();
 }
 } // namespace DreadUI

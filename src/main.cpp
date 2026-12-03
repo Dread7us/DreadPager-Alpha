@@ -6,6 +6,7 @@
 #include "AppConfig.h"
 #include "DreadSerial.h"
 #include "ContextHelp.h"
+#include "AssetCatalog.h"
 
 // Original-release US-band T-LoRa Pager / SX1262.
 LILYGO_DECLARE_RADIO();
@@ -28,7 +29,10 @@ String lastUID, logPath;
 extern String deviceMessage;
 bool fileShareActive=false,gpsTracking=false,surveyAlerts=false,gaugeCapacityOK=false;
 int screenBrightness=12,bleDetailOffset=0;
-String bleAddresses[50];int bleRSSI[50]={};
+String bleAddresses[50],bleBeaconKeys[50];int bleRSSI[50]={};dreadassets::Hint bleAddressHints[50];
+void openDiscovery();void discoveryClose();void discoveryStop();bool discoveryBusy();
+bool discoveryConsole(const String &line);
+String deviceAlias(dreadassets::Kind,const String &,const String &);String deviceBLEAlias(int);
 bool idleCpuEnabled=false,idleCpuReduced=false,energyBenchmark=false,radioAsleep=false,uiForcePaint=true;
 int autoScreenOffSeconds=60;uint32_t uiPaints=0,uiPaintsSkipped=0;
 bool activeLiveView();
@@ -52,6 +56,7 @@ const char *pages[] = {"Status", "Wi-Fi survey", "BLE survey", "GPS", "LoRa diag
 #include "DeviceTools.h"
 #include "SpaceControls.h"
 #include "DisplaySettingsControls.h"
+#include "DiscoveryControls.h"
 #include "DreadUI.h"
 
 void logEvent(const String &event) {
@@ -92,7 +97,7 @@ void toggleWheelDirection() {
     lastPaint = 0;
 }
 void changePage(int delta) {
-    closeDisplaySettings();closeSpace();
+    discoveryClose();closeDisplaySettings();closeSpace();
     resetDeviceFocus();
     if(page==8){if(spectrumEditing){spectrumSave();spectrumClear();}spectrumStop();spectrumFocus=false;spectrumEditing=false;spectrumLive=false;}
     clearToolFocus(); settingsFocus = false; settingsEditing = false;
@@ -104,13 +109,14 @@ void selectPage(int next) {
     userInteraction();
     if(wakeScreen()||powerMenuOpen||powerBusy) return;
     if(page==8&&next!=8){if(spectrumEditing){spectrumSave();spectrumClear();}spectrumStop();spectrumFocus=false;spectrumEditing=false;spectrumLive=false;}
-    closeDisplaySettings();closeSpace();resetDeviceFocus();clearToolFocus(); page = next; settingsFocus = false; settingsEditing = false;
+    discoveryClose();closeDisplaySettings();closeSpace();resetDeviceFocus();clearToolFocus(); page = next; settingsFocus = false; settingsEditing = false;
     lastPaint = 0;
     Serial.printf("PAGE %d %s\n",page+1,pages[page]);
 }
 void openSpectrumPage(){wakeScreen();powerMenuOpen=false;selectPage(8);}
 void navigate(int delta) {
     if(navigatePower(delta)) return;
+    if(discoveryNavigate(delta))return;
     if(displayNavigate(delta))return;
     if(spaceNavigate(delta))return;
     if(deviceToolsNavigate(delta)) return;
@@ -127,6 +133,7 @@ void navigate(int delta) {
 }
 void activate() {
     if(activatePower()) return;
+    if(discovery::activate())return;
     if(displayActivate())return;
     if(spaceActivate())return;
     if(deviceToolsActivate()) return;
@@ -155,6 +162,7 @@ void activate() {
 void goBack() {
     userInteraction();if(wakeScreen()||powerBusy)return;
     if(powerMenuOpen){powerMenuOpen=false;}
+    else if(discoveryBack()){}
     else if(displayBack()){}
     else if(spaceBack()){}
     else if(deviceToolsBack()){}
@@ -214,7 +222,7 @@ void paint() {
         text += "\n\nSettings are saved automatically.";
         break;
     }
-    bool dynamic=spaceLiveView()||powerBusy||energyBenchmark||bleLabFocus||bleLabActive||(spectrumLive&&spectrumRunning)||(page==1&&recon.running)||(page==4&&receiving)||(page==5&&nfc.isRunning())||(page==3&&peripheralLive)||deviceScreen==DEVICE_BATTERY||deviceScreen==DEVICE_SYSTEM||deviceScreen==DEVICE_CLOCK||deviceScreen==DEVICE_HISTORY||deviceScreen==DEVICE_JOBS||deviceScreen==DEVICE_ENERGY;
+    bool dynamic=discovery::view!=discovery::Closed||spaceLiveView()||powerBusy||energyBenchmark||bleLabFocus||bleLabActive||(spectrumLive&&spectrumRunning)||(page==1&&recon.running)||(page==4&&receiving)||(page==5&&nfc.isRunning())||(page==3&&peripheralLive)||deviceScreen==DEVICE_BATTERY||deviceScreen==DEVICE_SYSTEM||deviceScreen==DEVICE_CLOCK||deviceScreen==DEVICE_HISTORY||deviceScreen==DEVICE_JOBS||deviceScreen==DEVICE_ENERGY;
     static String previousKey,previousText,previousNotice;
     if(!dynamic&&!uiForcePaint){auto charge=instance.getChargeStatus();String key=String((unsigned long)(displayEpoch()/60))+String(millis()/60000)+","+String(instance.getBatteryPercent(),0)+","+String(instance.gps.satellites.value())+","+String(gpsFresh())+","+String(receiving)+String(logging)+String(gpsTracking)+String(fileShareActive)+","+String(autoSurveySeconds)+","+String(charge.charging)+String(charge.chargeDone)+String(charge.vbusPresent)+","+String(shareRequests)+","+String(fileShareActive?WiFi.softAPgetStationNum():0);if(key==previousKey&&text==previousText&&deviceMessage==previousNotice){++uiPaintsSkipped;return;}previousKey=key;previousText=text;previousNotice=deviceMessage;}else previousKey="";
     DreadUI::render(text);++uiPaints;uiForcePaint=false;
@@ -271,7 +279,7 @@ void setup() {
     instance.bootButton.setLongClickDetectedHandler(handleBootHold);
     instance.bootButton.setClickHandler(handleBootClick);
     instance.bootButton.setDoubleClickHandler(handleBootClick);
-    recon.begin(settings);spectrumBegin();deviceToolsBegin();spaceBegin();
+    recon.begin(settings);spectrumBegin();deviceToolsBegin();spaceBegin();discovery::begin();
     DreadUI::create();
     instance.setBrightness(screenBrightness);
     NimBLEDevice::init("DreadPager");
@@ -302,7 +310,8 @@ void loop() {
     if (instance.getKeyChar(&key) == KB_PRESSED) {
         userInteraction();
         bool woke=wakeScreen();
-        if(displayKeyboardInput(key)){}
+        if(discoveryKeyboardInput(key)){}
+        else if(displayKeyboardInput(key)){}
         else if(spaceKeyboardInput(key)){}
         else if(woke) {}
         else if(key=='\b'||key==127||key==27)goBack();
@@ -323,8 +332,8 @@ void loop() {
     if (wheel.centerBtnClicked) activate();
     }
     instance.clearRotaryMsg();
-    if(recon.pollScan()) { wifiCount=recon.apCount;recordSurveyEvent(0); spectrumScanComplete();if(surveyAlerts&&!spectrumRunning)notify();lastPaint=0; }
-    spectrumLoop();bleLabTick();deviceToolsLoop();spaceLoop();
+    if(recon.pollScan()) { wifiCount=recon.apCount;discovery::observeWifi();recordSurveyEvent(0); spectrumScanComplete();if(surveyAlerts&&!spectrumRunning)notify();lastPaint=0; }
+    spectrumLoop();bleLabTick();deviceToolsLoop();spaceLoop();discovery::tick();
     auto scan = NimBLEDevice::getScan();
     if (bleCount == -2 && !scan->isScanning()) {
         auto results = scan->getResults(); bleCount = results.getCount();
@@ -333,7 +342,8 @@ void loop() {
         for (int i=0;i<bleCount;i++) {
             auto device=results.getDevice(i);
             String address=device->getAddress().toString().c_str();
-            bleAddresses[i]=address;bleRSSI[i]=device->getRSSI();
+            bleAddresses[i]=address;bleRSSI[i]=device->getRSSI();bleBeaconKeys[i]="";
+            bleAddressHints[i]=dreadassets::addressHint(dreadassets::Kind::BLEAddress,address.c_str(),device->getAddress().getType());
             bleNames[i]=device->haveName()?String(device->getName().c_str()):address;
             if(!bleNames[i].length())bleNames[i]=address;
             bleMetrics[i]=String(device->getRSSI())+" dBm";
@@ -343,18 +353,19 @@ void loop() {
                 if(marauder::parseIBeacon((const uint8_t*)data.data(),data.size(),beacon)) {
                     bleMetrics[i]="iBeacon "+String(device->getRSSI());
                     String uuid;char pair[3];for(auto byte:beacon.uuid){snprintf(pair,sizeof(pair),"%02x",byte);uuid+=pair;}
+                    bleBeaconKeys[i]=uuid+"/"+String(beacon.major)+"/"+String(beacon.minor);
                     bleDetails[i]+="\niBeacon "+String(beacon.major)+":"+String(beacon.minor)+" / TX "+String(beacon.measured_power)+"\nUUID: "+uuid;
                 } else bleDetails[i]+="\nManufacturer bytes: "+String(data.size());
             }
             if(Serial)Serial.printf("BLE_DEVICE index=%d name=%s metric=%s\n",i,bleNames[i].c_str(),bleMetrics[i].c_str());
         }
-        recordSurveyEvent(1);if(surveyAlerts)notify();
+        discovery::observeBLE();recordSurveyEvent(1);if(surveyAlerts&&!discoveryBusy())notify();
         logEvent("ble_count=" + String(bleCount)); scan->clearResults();
         if(page==2) {bleFocus=true;bleCursor=bleCount?2:0;bleDetail=false;bleDetailOffset=0;}
         lastPaint=0;
     }
     const auto &tag = nfc.lastResult();
-    if (tag.uidLen && lastUID != tag.uidText) { lastUID = tag.uidText; logEvent("nfc_uid=" + lastUID); notify();lastPaint=0; }
+    if (tag.uidLen && lastUID != tag.uidText) { lastUID = tag.uidText; discovery::observe(dreadassets::Kind::NFCUID,lastUID,"NFC tag",-127,false,dreadassets::Hint::ProtocolID); logEvent("nfc_uid=" + lastUID); notify();lastPaint=0; }
     if (receiving) {
         uint32_t irq = radio.getIrqFlags();
         if (irq & RADIOLIB_SX126X_IRQ_RX_DONE) {

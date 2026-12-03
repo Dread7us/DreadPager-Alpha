@@ -122,7 +122,7 @@ void spectrumStop() {
 }
 bool spectrumStart(bool listen=false) {
     if(spectrumRunning)spectrumStop();
-    if(spaceNetworkBusy()||bleLabActive||fileShareActive||recon.running||recon.scanActive||NimBLEDevice::getScan()->isScanning()||receiving) {spectrumMessage="Stop radio / surveys / sharing first";return false;}
+    if(discoveryBusy()||spaceNetworkBusy()||bleLabActive||fileShareActive||recon.running||recon.scanActive||NimBLEDevice::getScan()->isScanning()||receiving) {spectrumMessage="Stop radio / surveys / sharing first";return false;}
     if((!spectrumBand||listen)&&!(hardware&HW_RADIO_ONLINE)){spectrumMessage="SX1262 unavailable";return false;}
     toneMonitor=listen;
     if(listen){spectrumBand=0;toneEnabled=true;toneSave();}
