@@ -19,8 +19,9 @@ def main():
   while time.monotonic()<end:
    reply.extend(s.read(s.in_waiting or 1))
    for line in reply.decode(errors='replace').splitlines():
-    if line.startswith('USB_WAKE '):
-     print(line);return 0 if 'rejected=' not in line else 1
+    marker=line.find('USB_WAKE ')
+    if marker>=0:
+     line=line[marker:];print(line);return 0 if 'rejected=' not in line else 1
   print('No wake acknowledgment. Check the port and firmware version.',file=sys.stderr);return 1
  finally:s.close()
 

@@ -45,7 +45,7 @@ Actual framebuffer captures from a LilyGO T-LoRa Pager. Sample observer coordina
 | LoRa | SX1262 receive diagnostics, RSSI sweep and waterfall, tunable signal-strength tone and volume |
 | NFC | Native reader diagnostics and tag summaries; no universal credential cloning claim |
 | Storage | Session/survey/track exports; read-only local Wi-Fi file sharing with a fresh access password |
-| Power | Hold middle BOOT for Restart / Power off / Screen off; keyboard follows display; configurable idle blanking and sleep |
+| Power | Hold middle BOOT for Restart / Power off / Screen off; keyboard follows display; configurable idle sleep; USB wake and timed keep-awake |
 | Battery | Stock 1500 mAh gauge capacity support and charging diagnostics |
 
 The LoRa sweep is a stepped RSSI tool, not an SDR or calibrated laboratory spectrum analyzer. Its audio is a signal-strength tone, not demodulated radio audio. The SX1262 does not receive ISS voice, SSTV, video, or satellite weather images. The gallery uses internet imagery. Use radio testing only on equipment and networks you are authorized to test.
