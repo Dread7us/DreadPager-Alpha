@@ -41,16 +41,20 @@ void toggleCsvLog(){
  deviceMessage=ok?"CSV session recording":"SD header write failed";if(ok)logEvent("DreadPager Alpha v" DREAD_VERSION " logging started");
 }
 bool gpsFresh(){return instance.gps.location.isValid()&&instance.gps.location.age()<10000;}
+String gpsCsvHeader();
 void stopGpsTrack(){gpsTracking=false;}
 void toggleGpsTrack(){
  if(gpsTracking){stopGpsTrack();deviceMessage="GPS track flushed / stopped";return;}
  gpsTrackPath=unusedAppFile("gps-track-",".csv");if(!gpsTrackPath.length()){deviceMessage="microSD required for GPS tracking";return;}
  File f=SD.open(gpsTrackPath,FILE_WRITE);if(!f){deviceMessage="GPS track file open failed";return;}
- bool ok=f.println("uptime_ms,utc,date,latitude,longitude,altitude_m,hdop,satellites")>0;f.flush();f.close();gpsTracking=ok;gpsTrackPoints=0;gpsTrackLast=0;deviceMessage=ok?"GPS track armed / fresh fixes only":"GPS header write failed";
+ bool ok=f.println(gpsCsvHeader())>0;f.flush();f.close();gpsTracking=ok;gpsTrackPoints=0;gpsTrackLast=0;deviceMessage=ok?"GPS track armed / fresh fixes only":"GPS header write failed";
 }
 String gpsUtcTime(){auto &g=instance.gps;if(!g.time.isValid())return "";char b[12];snprintf(b,sizeof(b),"%02u:%02u:%02u",g.time.hour(),g.time.minute(),g.time.second());return String(b);}
 String gpsUtcDate(){auto &g=instance.gps;if(!g.date.isValid())return "";char b[16];snprintf(b,sizeof(b),"%04u-%02u-%02u",g.date.year(),g.date.month(),g.date.day());return String(b);}
-String gpsCsvRow(){auto &g=instance.gps;return String(millis())+","+(g.time.isValid()?gpsUtcTime():String(""))+","+(g.date.isValid()?gpsUtcDate():String(""))+","+String(g.location.lat(),6)+","+String(g.location.lng(),6)+","+(g.altitude.isValid()?String(g.altitude.meters(),1):String(""))+","+(g.hdop.isValid()?String(g.hdop.hdop(),2):String(""))+","+String(g.satellites.value());}
+int64_t gpsEpoch(){auto &g=instance.gps;if(!g.time.isValid()||!g.date.isValid())return 0;presentation::Civil c={int(g.date.year()),int(g.date.month()),int(g.date.day()),int(g.time.hour()),int(g.time.minute()),int(g.time.second())};return presentation::valid(c)?presentation::epoch(c):0;}
+String gpsDisplayStamp(){return displayStamp(gpsEpoch(),true,true);}
+String gpsCsvHeader(){String speed=displayPrefs.speed==0?"kmh":presentation::speedUnit(displayPrefs);return String("uptime_ms,local_time,local_date,zone,latitude,longitude,altitude_")+presentation::altitudeUnit(displayPrefs)+",speed_"+speed+",hdop,satellites";}
+String gpsCsvRow(){auto &g=instance.gps;int64_t t=gpsEpoch();return String(millis())+","+(t?displayTime(t,true):String(""))+","+(t?displayDate(t):String(""))+","+(t?displayZone(t):String(""))+","+String(g.location.lat(),6)+","+String(g.location.lng(),6)+","+(g.altitude.isValid()?String(presentation::altitude(g.altitude.meters(),displayPrefs),1):String(""))+","+(g.speed.isValid()?String(presentation::speed(g.speed.mps(),displayPrefs),1):String(""))+","+(g.hdop.isValid()?String(g.hdop.hdop(),2):String(""))+","+String(g.satellites.value());}
 void gpsTrackTick(){if(!gpsTracking||!gpsFresh()||instance.gps.location.age()>2000||millis()-gpsTrackLast<5000)return;gpsTrackLast=millis();File f=SD.open(gpsTrackPath,FILE_APPEND);bool ok=f&&f.println(gpsCsvRow())>0;if(f){f.flush();f.close();}if(ok)++gpsTrackPoints;else{gpsTracking=false;deviceMessage="GPS SD write failed / track stopped";}}
 bool exportSurveys(){
  String path=unusedAppFile("survey-",".csv");if(!path.length()){deviceMessage="microSD required for export";return false;}
@@ -135,7 +139,7 @@ void activatePeripheral(){
  if(!peripheralFocus){peripheralOpen();return;}
  if(peripheralLive){if(page==3&&(gpsSatelliteMode==1||gpsSatelliteMode==2)){gpsSatelliteMode=gpsSatelliteMode==1?2:1;lastPaint=0;}else if(page==4)setLoraReceive(!receiving);else if(page==5){if(nfc.isRunning())nfc.stop();else if(!nfc.beginReader(nullptr))deviceMessage="NFC start failed";}return;}
  if(peripheralEditing){peripheralEditing=false;saveLora();return;}
- if(page==3){if(peripheralRow==0){gpsSatelliteMode=0;peripheralLive=true;peripheralOffset=0;}else if(peripheralRow==1){gpsSatelliteMode=1;updateGpsSky(true);peripheralLive=true;}else if(peripheralRow==2)toggleGpsTrack();else if(peripheralRow==3){if(!gpsFresh())deviceMessage="Fresh GPS fix required";else{String path=unusedAppFile("gps-fix-",".csv");File f=path.length()?SD.open(path,FILE_WRITE):File();bool ok=f&&f.println("uptime_ms,utc,date,latitude,longitude,altitude_m,hdop,satellites")&&f.println(gpsCsvRow());if(f){f.flush();f.close();}deviceMessage=ok?"GPS fix saved":"GPS snapshot SD error";if(ok)lastExport=path;}}else if(peripheralRow==4){gpsSatelliteMode=3;peripheralLive=true;peripheralOffset=0;}else if(peripheralRow==5)openSpace(1);else peripheralFocus=false;}
+ if(page==3){if(peripheralRow==0){gpsSatelliteMode=0;peripheralLive=true;peripheralOffset=0;}else if(peripheralRow==1){gpsSatelliteMode=1;updateGpsSky(true);peripheralLive=true;}else if(peripheralRow==2)toggleGpsTrack();else if(peripheralRow==3){if(!gpsFresh())deviceMessage="Fresh GPS fix required";else{String path=unusedAppFile("gps-fix-",".csv");File f=path.length()?SD.open(path,FILE_WRITE):File();bool ok=f&&f.println(gpsCsvHeader())&&f.println(gpsCsvRow());if(f){f.flush();f.close();}deviceMessage=ok?"GPS fix saved":"GPS snapshot SD error";if(ok)lastExport=path;}}else if(peripheralRow==4){gpsSatelliteMode=3;peripheralLive=true;peripheralOffset=0;}else if(peripheralRow==5)openSpace(1);else peripheralFocus=false;}
  else if(page==4){if(peripheralRow==0){if(setLoraReceive(!receiving)){peripheralLive=true;peripheralOffset=0;}}else if(peripheralRow>=1&&peripheralRow<=4){setLoraReceive(false);peripheralEditing=true;}else peripheralFocus=false;}
  else if(page==5){if(peripheralRow==0){if(!(hardware&HW_NFC_ONLINE)){deviceMessage="NFC module unavailable";return;}if(nfc.isRunning())nfc.stop();else if(!nfc.beginReader(nullptr))deviceMessage="NFC start failed";peripheralLive=true;peripheralOffset=0;}else if(peripheralRow==1){peripheralLive=true;peripheralOffset=0;}else if(peripheralRow==2)exportNfc();else peripheralFocus=false;}
  else if(page==6){if(peripheralRow==0)toggleCsvLog();else if(peripheralRow==1)openFiles(-1);else if(peripheralRow==2)exportSurveys();else if(peripheralRow==3)openShare(-1);else if(peripheralRow==4){deviceScreen=DEVICE_SD;deviceReturn=-1,deviceHubCursor=0;}else peripheralFocus=false;}
@@ -148,7 +152,7 @@ bool deviceToolsActivate(){
  if(deviceScreen>=0){if(deviceScreen==DEVICE_HUB){deviceHubCursor=deviceCursor;deviceOffset=0;deviceReturn=DEVICE_HUB;if(deviceCursor==0)deviceScreen=DEVICE_BATTERY;else if(deviceCursor==1)deviceScreen=DEVICE_SYSTEM;else if(deviceCursor==2)deviceScreen=DEVICE_JOBS;else if(deviceCursor==3)exportSurveys();else if(deviceCursor==4)openFiles(DEVICE_HUB);else if(deviceCursor==5)openShare(DEVICE_HUB);else if(deviceCursor==6)deviceScreen=DEVICE_HISTORY;else if(deviceCursor==7)deviceScreen=DEVICE_CLOCK;else if(deviceCursor==8)deviceScreen=DEVICE_HELP;else if(deviceCursor==9)deviceScreen=DEVICE_ENERGY;else if(deviceCursor==10)openSpace(0);else deviceScreen=-1;}
  else if(deviceScreen==DEVICE_ENERGY)startEnergyBench();
  else if(deviceScreen==DEVICE_HISTORY)exportSurveyHistory();
- else if(deviceScreen==DEVICE_CLOCK)syncRtcGps();
+ else if(deviceScreen==DEVICE_CLOCK)openDisplaySettings(9);
  else if(deviceScreen==DEVICE_JOBS)stopAllJobs();else if(deviceScreen==DEVICE_SYSTEM){deviceMessage=recon.selfTest()?"Frame/MAC/iBeacon/PCAP self-test passed":"Self-test FAILED";}else if(deviceScreen==DEVICE_FILES){if(deviceCursor==deviceFileCount){deviceScreen=deviceReturn;if(deviceScreen==DEVICE_HUB)deviceCursor=deviceHubCursor;}else{deviceScreen=DEVICE_FILE;deviceOffset=0;}}else if(deviceScreen==DEVICE_SHARE){if(fileShareActive)stopFileShare();else startFileShare();}else if(deviceScreen==DEVICE_FILE)deviceScreen=DEVICE_FILES;lastPaint=0;return true;}
  if(page==0){openDeviceHub();return true;}if(page>=3&&page<=6){activatePeripheral();lastPaint=0;return true;}return false;
 }
@@ -157,8 +161,8 @@ String textWindow(const String &text,int &offset,int lines=5){String wrapped;int
 
 void deviceToolsBegin(){loraFrequency=constrain(settings.getInt("lora_khz",915000),902000,928000);loraFrequency=loraFrequency/125*125;loraSF=constrain(settings.getInt("lora_sf",9),5,12);loraCR=constrain(settings.getInt("lora_cr",7),5,8);loraBW=settings.getInt("lora_bw",125);if(loraBW!=125&&loraBW!=250&&loraBW!=500)loraBW=125;}
 bool activeLiveView(){if(spaceIsOpen())return spaceNetworkBusy();if(deviceScreen>=0)return deviceScreen==DEVICE_BATTERY||deviceScreen==DEVICE_SYSTEM||deviceScreen==DEVICE_CLOCK||deviceScreen==DEVICE_HISTORY||deviceScreen==DEVICE_JOBS||deviceScreen==DEVICE_SHARE||deviceScreen==DEVICE_ENERGY;return (spectrumLive&&spectrumRunning&&page==8)||(page==2&&bleLabActive)||(page==1&&recon.running)||page==3||(page==4&&receiving)||(page==5&&nfc.isRunning());}
-String rtcUtc(){if(!(hardware&HW_RTC_ONLINE))return "RTC unavailable";struct tm now={};instance.rtc.getDateTime(&now);if(now.tm_year<120||now.tm_year>199)return "RTC not set";char b[32];strftime(b,sizeof(b),"%Y-%m-%d\n%H:%M:%S UTC",&now);return String(b);}
-void syncRtcGps(){auto &g=instance.gps;if(!(hardware&HW_RTC_ONLINE)||!g.date.isValid()||!g.time.isValid()||g.time.age()>2000||g.date.year()<2020||g.date.year()>2099){deviceMessage="Fresh GPS date/time required";return;}instance.rtc.setDateTime(g.date.year(),g.date.month(),g.date.day(),g.time.hour(),g.time.minute(),g.time.second());deviceMessage="RTC synchronized from GPS / UTC";}
+String rtcUtc(){return displayStamp(displayEpoch(),true,true);}
+void syncRtcGps(){auto &g=instance.gps;if(!(hardware&HW_RTC_ONLINE)||!g.date.isValid()||!g.time.isValid()||g.time.age()>2000||g.date.year()<2020||g.date.year()>2099){deviceMessage="Fresh GPS date/time required";return;}setDisplayClock(gpsEpoch());deviceMessage="Clock synchronized from GPS";}
 // Temporary battery-current characterization with NVS-backed input-source recovery.
 uint8_t energySavedInput=0;uint32_t energyStarted=0,energyPhaseAt=0,energySampleAt=0;
 int energyPhase=0,energyReturnScreen=-1;float energySum[3]={},energyMean[3]={};int energyCount[3]={};bool energyRestored=true;
@@ -196,7 +200,7 @@ void energyTick(){
 
 void deviceToolsLoop(){energyTick();if((hardware&HW_RADIO_ONLINE)&&!receiving&&!spectrumRunning&&!radioAsleep){radioAsleep=radio.sleep()==0;}gpsTrackTick();shareTick();shareProbeTick();if(autoSurveySeconds&&int32_t(millis()-autoSurveyNext)>=0&&!fileShareActive&&!recon.running&&!recon.scanActive&&!spectrumRunning&&!spaceNetworkBusy()&&!bleLabActive&&!NimBLEDevice::getScan()->isScanning()){if(recon.scan())autoSurveyNext=millis()+autoSurveySeconds*1000;else autoSurveyNext=millis()+5000;}}
 bool handleDeviceCommand(const String &line){
- if(handleUSBWakeCommand(line))return true;
+ if(handleUSBWakeCommand(line))return true;if(displayConsole(line))return true;
  if(line=="gps-satellites")printGpsSky();else if(line=="device-tools")openDeviceHub();else if(line=="jobs-stop")stopAllJobs();else if(line=="survey-export")exportSurveys();else if(line=="files"){refreshAppFiles();for(int i=0;i<deviceFileCount;i++)Serial.printf("APP_FILE index=%d bytes=%llu name=%s\n",i,(unsigned long long)deviceSizes[i],deviceFiles[i].c_str());}
  else if(line=="share-start")startFileShare();else if(line=="share-stop")stopFileShare();else if(line=="share-status")Serial.printf("SHARE active=%d clients=%d requests=%lu sent=%lu ssid=%s ip=%s\n",fileShareActive,fileShareActive?WiFi.softAPgetStationNum():0,(unsigned long)shareRequests,(unsigned long)shareSent,shareSSID.c_str(),fileShareActive?WiFi.softAPIP().toString().c_str():"-");
  else if(line=="share-idle-test"){if(fileShareActive)shareLast=millis()-600001;}
@@ -213,7 +217,7 @@ bool handleDeviceCommand(const String &line){
  else if(line=="energy-reset-test")startEnergyBench(true);
  else if(line=="auto-screen-test"){lastUserInput=millis()-uint32_t(max(1,autoScreenOffSeconds))*1000-1;}
  else if(line=="clock"){String text=rtcUtc();text.replace("\n"," ");Serial.printf("CLOCK %s\n",text.c_str());}
- else if(line.startsWith("clock-set ")){const char *begin=line.c_str()+10;char *end=nullptr;unsigned long value=strtoul(begin,&end,10);if(begin==end||*end||value<1577836800UL||value>4102444799UL||!(hardware&HW_RTC_ONLINE)){Serial.println("CLOCK rejected");}else{time_t epoch=value;struct tm now={};gmtime_r(&epoch,&now);instance.rtc.setDateTime(now.tm_year+1900,now.tm_mon+1,now.tm_mday,now.tm_hour,now.tm_min,now.tm_sec);Serial.println("CLOCK set_utc=1");}}
+ else if(line.startsWith("clock-set ")){const char *begin=line.c_str()+10;char *end=nullptr;unsigned long value=strtoul(begin,&end,10);if(begin==end||*end||value<1577836800UL||value>4102444799UL||!(hardware&HW_RTC_ONLINE)){Serial.println("CLOCK rejected");}else{setDisplayClock(value);Serial.println("CLOCK set_utc=1");}}
  else if(line=="device-status")Serial.printf("DEVICE screen=%d cursor=%d peripheral=%d row=%d edit=%d live=%d share=%d track=%d points=%lu brightness=%d survey_alerts=%d lora_khz=%d sf=%d bw=%d cr=%d radio_packets=%lu auto_seconds=%d history=%d filter=%d visible=%d ble_count=%d ap_count=%d export=%s\n",deviceScreen,deviceCursor,peripheralFocus,peripheralRow,peripheralEditing,peripheralLive,fileShareActive,gpsTracking,(unsigned long)gpsTrackPoints,screenBrightness,surveyAlerts,loraFrequency,loraSF,loraBW,loraCR,(unsigned long)radioPackets,autoSurveySeconds,surveyHistoryCount,wifiSSIDFilter,visibleApCount(),max(0,bleCount),recon.apCount,lastExport.c_str());
  else return false;lastPaint=0;return true;
 }

@@ -7,7 +7,7 @@ Open **Tools → Satellites / ISS**, or **GPS → Satellites / ISS**. Use the wh
 3. Choose Update ISS orbit. The app validates the CelesTrak CSV and ISS catalog ID 25544 before replacing its cache.
 4. Open Live ISS or Upcoming passes. Sky view is north up; wheel/press switches to a longitude/latitude track grid. A position below the horizon is labeled numerically and not drawn as an overhead satellite.
 5. Optionally enable 1, 5, or 10 minute lead alerts and select the minimum elevation. Alerts follow the global haptics setting. These are geometric predictions; sunlight and optical visibility are not calculated.
-6. Open Image gallery, select a source, and press to download if uncached. Cached images open without Wi-Fi. Press toggles a larger view; wheel selects another source.
+6. Open Image gallery, select a source, and press to download if uncached. Cached images open without Wi-Fi. Press toggles a larger view; wheel selects another source. Back in the gallery, Refresh selected image requests a new download when the configured cache interval has elapsed. Existing cached images remain available if the update fails.
 
 ## Data and battery
 
@@ -20,7 +20,7 @@ The cache is `/DreadPagerAlpha/space-v1/` on microSD. Writes retain one previous
 ## What the images mean
 
 - **GOES-West / GOES-East GeoColor:** NOAA full-disk Earth views, with daytime color and nighttime infrared rendering. Provider observation headers and download time are shown when available.
-- **NASA daily world / near observer:** previous-day MODIS true-color composite through GIBS. These are daily composites; clouds, incomplete coverage, and processing delay are normal. Requesting the near-observer image sends the region bounding box to NASA over HTTPS. GPS tracks are not uploaded.
+- **NASA daily world / near observer:** MODIS true-color composite through GIBS, using a configurable two-UTC-day lag by default. The requested composite date is displayed. The newer day can exist in provider metadata while imagery is still largely empty; clouds, incomplete coverage, and processing delay are normal. Requesting the near-observer image sends the region bounding box to NASA over HTTPS. GPS tracks are not uploaded.
 
 The image gallery is not an arbitrary live overhead camera. It requires an internet connection for new data. This firmware does not receive RF imagery, ISS audio, or video through its 915 MHz LoRa radio.
 

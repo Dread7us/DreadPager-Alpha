@@ -5,7 +5,7 @@ void createPowerUI(lv_obj_t *root) {
     lv_obj_set_style_border_color(powerPanel,lv_color_hex(AMBER),0);
     powerTitle=label(powerPanel,10,7,326,"POWER",AMBER,&lv_font_montserrat_14);
     powerText=label(powerPanel,10,32,326,"",WHITE,&lv_font_montserrat_12);
-    lv_label_set_long_mode(powerText,LV_LABEL_LONG_WRAP);
+    lv_label_set_long_mode(powerText,LV_LABEL_LONG_WRAP);lv_obj_set_height(powerText,88);
     const char *names[]={"Restart","Power off","Screen off","Cancel"};
     for(int i=0;i<4;i++) {
         powerRows[i]=box(powerPanel,7,29+i*23,332,21,0x1D252F,3);

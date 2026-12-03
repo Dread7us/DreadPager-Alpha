@@ -5,14 +5,14 @@
 namespace DreadUI {
 constexpr uint32_t BG=DREAD_BACKGROUND, PANEL=DREAD_PANEL, LINE=0x29313B;
 constexpr uint32_t AMBER=DREAD_ACCENT, WHITE=0xEDF1F5, MUTED=0x91A0AF, GREEN=0x67D9A4;
-lv_obj_t *nav[9], *navText[9], *mode, *batteryText, *batteryFill, *uptime;
+lv_obj_t *nav[9], *navText[9], *mode, *batteryText, *batteryFill, *uptime, *headerClock, *headerDate;
 lv_obj_t *cards[4], *values[4], *details[4], *notice;
 lv_obj_t *contentPanel, *summary, *rows[5], *rowName[5], *rowMetric[5];
 lv_obj_t *settingRows[5], *settingNames[5], *settingValues[5], *navigationHint;
 const char *names[]={"Overview","Wi-Fi","Bluetooth","GPS","LoRa","NFC","Storage","Settings","Spectrum"};
 const char *titles[]={"SYSTEM OVERVIEW","WI-FI SURVEY","BLUETOOTH SURVEY","GPS POSITION","LoRa DIAGNOSTICS","NFC READER","SESSION LOGGING","DEVICE SETTINGS","SPECTRUM"};
 
-void labelText(lv_obj_t *object,const char *value){if(strcmp(lv_label_get_text(object),value?value:"")!=0)lv_label_set_text(object,value?value:"");}
+void labelText(lv_obj_t *object,const char *value){const char *text=value?value:"";if(strcmp(lv_label_get_text(object),text)==0)return;if(object==heading){lv_point_t measured;lv_text_get_size(&measured,text,&lv_font_montserrat_18,0,0,32767,LV_TEXT_FLAG_NONE);const lv_font_t *font=measured.x>253?&lv_font_montserrat_14:&lv_font_montserrat_18;lv_obj_set_style_text_font(object,font,0);lv_obj_set_height(object,font->line_height);}lv_label_set_text(object,text);}
 void labelFormat(lv_obj_t *object,const char *format,...){char b[192];va_list args;va_start(args,format);int count=vsnprintf(b,sizeof(b),format,args);va_end(args);if(count<0)return;if(count<int(sizeof(b)))labelText(object,b);else{char *large=(char*)malloc(count+1);if(!large)return;va_start(args,format);vsnprintf(large,count+1,format,args);va_end(args);labelText(object,large);free(large);}}
 lv_obj_t *box(lv_obj_t *parent,int x,int y,int w,int h,uint32_t color,int radius=5) {
     auto o=lv_obj_create(parent); lv_obj_remove_style_all(o);
@@ -25,7 +25,7 @@ lv_obj_t *box(lv_obj_t *parent,int x,int y,int w,int h,uint32_t color,int radius
 }
 lv_obj_t *label(lv_obj_t *parent,int x,int y,int w,const char *text,uint32_t color,const lv_font_t *font) {
     auto o=lv_label_create(parent); lv_obj_remove_style_all(o);
-    lv_obj_set_pos(o,x,y); lv_obj_set_width(o,w);
+    lv_obj_set_pos(o,x,y); lv_obj_set_size(o,w,font->line_height);
     lv_obj_set_style_text_color(o,lv_color_hex(color),0); lv_obj_set_style_text_font(o,font,0);
     lv_label_set_long_mode(o,LV_LABEL_LONG_DOT); labelText(o,text); return o;
 }
@@ -34,16 +34,19 @@ lv_obj_t *label(lv_obj_t *parent,int x,int y,int w,const char *text,uint32_t col
 #include "PowerUI.h"
 #include "DeviceUI.h"
 #include "SpaceUI.h"
+#include "DisplaySettingsUI.h"
 void create() {
     auto root=lv_screen_active(); lv_obj_remove_style_all(root);
     lv_obj_set_style_bg_color(root,lv_color_hex(BG),0); lv_obj_set_style_bg_opa(root,LV_OPA_COVER,0);
     lv_obj_set_style_text_color(root,lv_color_hex(WHITE),0); lv_obj_remove_flag(root,LV_OBJ_FLAG_SCROLLABLE);
     box(root,0,0,480,30,PANEL,0);
     box(root,0,29,480,2,AMBER,0);
-    label(root,10,7,114,DREAD_BRAND,AMBER,&lv_font_montserrat_14);
-    label(root,132,11,96,"ALPHA / " DREAD_VERSION "",MUTED,&lv_font_montserrat_10);
-    label(root,244,11,65,"US 915 MHz",GREEN,&lv_font_montserrat_10);
-    uptime=label(root,310,11,65,"UP 00:00",MUTED,&lv_font_montserrat_10);
+    label(root,10,2,114,DREAD_BRAND,AMBER,&lv_font_montserrat_14);
+    label(root,132,5,104,"ALPHA / " DREAD_VERSION "",MUTED,&lv_font_montserrat_10);
+    label(root,132,19,104,"US 915 MHz",GREEN,&lv_font_montserrat_10);
+    uptime=label(root,10,19,114,"UP 00:00",MUTED,&lv_font_montserrat_10);
+    headerClock=label(root,244,2,135,"Set clock",WHITE,&lv_font_montserrat_14);
+    headerDate=label(root,244,19,139,"Clock not set",MUTED,&lv_font_montserrat_10);
     batteryText=label(root,387,8,54,"--%",WHITE,&lv_font_montserrat_12);
     lv_obj_set_style_text_align(batteryText,LV_TEXT_ALIGN_RIGHT,0);
     auto battery=box(root,450,9,22,12,BG,2);
@@ -57,8 +60,8 @@ void create() {
         char text[32]; snprintf(text,sizeof(text),"%d  %s",i+1,names[i]);
         navText[i]=label(nav[i],7,2,96,text,MUTED,&lv_font_montserrat_12);
     }
-    heading=label(root,132,40,272,titles[0],WHITE,&lv_font_montserrat_18);
-    mode=label(root,405,44,65,"READY",GREEN,&lv_font_montserrat_10);
+    heading=label(root,132,40,253,titles[0],WHITE,&lv_font_montserrat_18);
+    mode=label(root,389,44,81,"READY",GREEN,&lv_font_montserrat_10);
     lv_obj_set_style_text_align(mode,LV_TEXT_ALIGN_RIGHT,0);
     contentPanel=box(root,126,66,348,129,PANEL,5);
     body=label(root,134,74,332,"",WHITE,&lv_font_montserrat_14);
@@ -79,7 +82,7 @@ void create() {
         values[i]=label(cards[i],9,19,144,"--",WHITE,&lv_font_montserrat_22);
         details[i]=label(cards[i],9,42,144,"",MUTED,&lv_font_montserrat_10);
     }
-    const char *settingLabels[]={"Haptic alerts","Low battery alert","Reverse thumbwheel","Keyboard light","Idle sleep","Power options","Device tools","Screen brightness","Survey alerts","Auto screen off","Context hints","Back to modules"};
+    const char *settingLabels[]={"Haptic alerts","Low battery alert","Reverse thumbwheel","Keyboard light","Idle sleep","Power options","Device tools","Screen brightness","Survey alerts","Auto screen off","Context hints","Units / date & time","Back to modules"};
     for(int i=0;i<5;i++) {
         settingRows[i]=box(root,132,71+i*23,336,21,0x1D252F,3);
         lv_obj_set_style_border_width(settingRows[i],0,0);
@@ -102,6 +105,7 @@ void render(const String &text) {
     if(batteryValid)labelFormat(batteryText,"%d%%",percent);else labelText(batteryText,"--%");
     lv_obj_set_width(batteryFill,max(1,14*percent/100));
     lv_obj_set_style_bg_color(batteryFill,lv_color_hex(percent>batteryLimit?GREEN:AMBER),0);
+    int64_t clockNow=displayEpoch();labelText(headerClock,displayTime(clockNow).c_str());labelText(headerDate,(displayDate(clockNow)+(clockNow?" "+displayZone(clockNow):String(""))).c_str());
     labelFormat(uptime,"UP %02lu:%02lu",(unsigned long)(millis()/3600000),(unsigned long)(millis()/60000%60));
     for(int i=0;i<PAGE_COUNT;i++) {
         lv_obj_set_style_bg_color(nav[i],lv_color_hex(i==page?AMBER:BG),0);
@@ -128,8 +132,8 @@ void render(const String &text) {
     }
     for(auto card:cards) { if(overview) lv_obj_remove_flag(card,LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(card,LV_OBJ_FLAG_HIDDEN); }
     if(overview||table||page==7) lv_obj_add_flag(body,LV_OBJ_FLAG_HIDDEN); else lv_obj_remove_flag(body,LV_OBJ_FLAG_HIDDEN);
-    const char *settingLabels[]={"Haptic alerts","Low battery alert","Reverse thumbwheel","Keyboard light","Idle sleep","Power options","Device tools","Screen brightness","Survey alerts","Auto screen off","Context hints","Back to modules"};
-    String settingTexts[]={alerts?"Enabled":"Muted",settingsEditing&&selectedSetting==1?"< "+String(batteryLimit)+"% >":String(batteryLimit)+"%",wheelReverse?"On":"Off",keyboardLightMode==0?"Auto 15s":keyboardLightMode==1?"On with screen":"Off",idleSleepEnabled?"After 60s":"Disabled","> Open","> Open",String(screenBrightness)+" /16",surveyAlerts?"On":"Off",autoScreenOffSeconds?String(autoScreenOffSeconds)+"s":"Off",contextHintsEnabled?"On":"Off","< Back"};
+    const char *settingLabels[]={"Haptic alerts","Low battery alert","Reverse thumbwheel","Keyboard light","Idle sleep","Power options","Device tools","Screen brightness","Survey alerts","Auto screen off","Context hints","Units / date & time","Back to modules"};
+    String settingTexts[]={alerts?"Enabled":"Muted",settingsEditing&&selectedSetting==1?"< "+String(batteryLimit)+"% >":String(batteryLimit)+"%",wheelReverse?"On":"Off",keyboardLightMode==0?"Auto 15s":keyboardLightMode==1?"On with screen":"Off",idleSleepEnabled?"After 60s":"Disabled","> Open","> Open",String(screenBrightness)+" /16",surveyAlerts?"On":"Off",autoScreenOffSeconds?String(autoScreenOffSeconds)+"s":"Off",contextHintsEnabled?"On":"Off","> Open","< Back"};
     static_assert(sizeof(settingTexts)/sizeof(settingTexts[0])==SETTINGS_COUNT,"Settings help and controls must stay aligned");
     int settingsStart=settingsFocus?max(0,min(selectedSetting-2,SETTINGS_COUNT-5)):0;
     for(int row=0;row<5;row++) {
@@ -183,7 +187,7 @@ void render(const String &text) {
     labelText(footer,action);
     renderRadioTools();
     renderSpectrumUI();
-    renderDeviceTools();renderSpaceUI();
+    renderDeviceTools();renderSpaceUI();renderDisplaySettings();
     renderPowerUI();
 }
 } // namespace DreadUI

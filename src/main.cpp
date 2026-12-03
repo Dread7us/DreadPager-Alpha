@@ -48,8 +48,10 @@ const char *pages[] = {"Status", "Wi-Fi survey", "BLE survey", "GPS", "LoRa diag
 #include "Spectrum.h"
 #include "PowerControl.h"
 #include "GpsSatellites.h"
+#include "DisplayPreferences.h"
 #include "DeviceTools.h"
 #include "SpaceControls.h"
+#include "DisplaySettingsControls.h"
 #include "DreadUI.h"
 
 void logEvent(const String &event) {
@@ -90,7 +92,7 @@ void toggleWheelDirection() {
     lastPaint = 0;
 }
 void changePage(int delta) {
-    closeSpace();
+    closeDisplaySettings();closeSpace();
     resetDeviceFocus();
     if(page==8){if(spectrumEditing){spectrumSave();spectrumClear();}spectrumStop();spectrumFocus=false;spectrumEditing=false;spectrumLive=false;}
     clearToolFocus(); settingsFocus = false; settingsEditing = false;
@@ -102,13 +104,14 @@ void selectPage(int next) {
     userInteraction();
     if(wakeScreen()||powerMenuOpen||powerBusy) return;
     if(page==8&&next!=8){if(spectrumEditing){spectrumSave();spectrumClear();}spectrumStop();spectrumFocus=false;spectrumEditing=false;spectrumLive=false;}
-    closeSpace();resetDeviceFocus();clearToolFocus(); page = next; settingsFocus = false; settingsEditing = false;
+    closeDisplaySettings();closeSpace();resetDeviceFocus();clearToolFocus(); page = next; settingsFocus = false; settingsEditing = false;
     lastPaint = 0;
     Serial.printf("PAGE %d %s\n",page+1,pages[page]);
 }
 void openSpectrumPage(){wakeScreen();powerMenuOpen=false;selectPage(8);}
 void navigate(int delta) {
     if(navigatePower(delta)) return;
+    if(displayNavigate(delta))return;
     if(spaceNavigate(delta))return;
     if(deviceToolsNavigate(delta)) return;
     if(spectrumNavigate(delta)) return;
@@ -124,6 +127,7 @@ void navigate(int delta) {
 }
 void activate() {
     if(activatePower()) return;
+    if(displayActivate())return;
     if(spaceActivate())return;
     if(deviceToolsActivate()) return;
     if(spectrumActivate()) return;
@@ -140,6 +144,7 @@ void activate() {
         else if(selectedSetting==6) openDeviceHub();
         else if(selectedSetting==7) settingsEditing=true;
         else if(selectedSetting==8){surveyAlerts=!surveyAlerts;saveSettings();}
+        else if(selectedSetting==11)openDisplaySettings();
         else if(selectedSetting==10){contextHintsEnabled=!contextHintsEnabled;saveSettings();}
         else if(selectedSetting==9){autoScreenOffSeconds=autoScreenOffSeconds==0?30:autoScreenOffSeconds==30?60:autoScreenOffSeconds==60?120:0;saveSettings();}
 
@@ -150,6 +155,7 @@ void activate() {
 void goBack() {
     userInteraction();if(wakeScreen()||powerBusy)return;
     if(powerMenuOpen){powerMenuOpen=false;}
+    else if(displayBack()){}
     else if(spaceBack()){}
     else if(deviceToolsBack()){}
     else if(page==8&&spectrumEditing){spectrumEditing=false;spectrumSave();spectrumClear();}
@@ -210,7 +216,7 @@ void paint() {
     }
     bool dynamic=spaceLiveView()||powerBusy||energyBenchmark||bleLabFocus||bleLabActive||(spectrumLive&&spectrumRunning)||(page==1&&recon.running)||(page==4&&receiving)||(page==5&&nfc.isRunning())||(page==3&&peripheralLive)||deviceScreen==DEVICE_BATTERY||deviceScreen==DEVICE_SYSTEM||deviceScreen==DEVICE_CLOCK||deviceScreen==DEVICE_HISTORY||deviceScreen==DEVICE_JOBS||deviceScreen==DEVICE_ENERGY;
     static String previousKey,previousText,previousNotice;
-    if(!dynamic&&!uiForcePaint){auto charge=instance.getChargeStatus();String key=String(millis()/60000)+","+String(instance.getBatteryPercent(),0)+","+String(instance.gps.satellites.value())+","+String(gpsFresh())+","+String(receiving)+String(logging)+String(gpsTracking)+String(fileShareActive)+","+String(autoSurveySeconds)+","+String(charge.charging)+String(charge.chargeDone)+String(charge.vbusPresent)+","+String(shareRequests)+","+String(fileShareActive?WiFi.softAPgetStationNum():0);if(key==previousKey&&text==previousText&&deviceMessage==previousNotice){++uiPaintsSkipped;return;}previousKey=key;previousText=text;previousNotice=deviceMessage;}else previousKey="";
+    if(!dynamic&&!uiForcePaint){auto charge=instance.getChargeStatus();String key=String((unsigned long)(displayEpoch()/60))+String(millis()/60000)+","+String(instance.getBatteryPercent(),0)+","+String(instance.gps.satellites.value())+","+String(gpsFresh())+","+String(receiving)+String(logging)+String(gpsTracking)+String(fileShareActive)+","+String(autoSurveySeconds)+","+String(charge.charging)+String(charge.chargeDone)+String(charge.vbusPresent)+","+String(shareRequests)+","+String(fileShareActive?WiFi.softAPgetStationNum():0);if(key==previousKey&&text==previousText&&deviceMessage==previousNotice){++uiPaintsSkipped;return;}previousKey=key;previousText=text;previousNotice=deviceMessage;}else previousKey="";
     DreadUI::render(text);++uiPaints;uiForcePaint=false;
 }
 void screenshot() {
@@ -241,6 +247,7 @@ void checkLog() {
 void setup() {
     Serial.setTxBufferSize(4096);Serial.begin(115200);Serial.setTxTimeoutMs(0);
     settings.begin("dreadpager", false);
+    loadDisplayPreferences();
     wifiSSIDFilter=settings.getBool("wifi_filter",false);
     contextHintsEnabled=settings.getBool("help_hints",true);alerts = settings.getBool("alerts", true);hapticPattern=constrain(settings.getInt("haptic_style",3),0,3);hapticStrength=constrain(settings.getInt("haptic_level",2),0,2);
     batteryLimit = constrain(settings.getInt("battery", 20), 5, 50);
@@ -294,8 +301,10 @@ void loop() {
     char key;
     if (instance.getKeyChar(&key) == KB_PRESSED) {
         userInteraction();
-        if(spaceKeyboardInput(key)){}
-        else if(wakeScreen()) {}
+        bool woke=wakeScreen();
+        if(displayKeyboardInput(key)){}
+        else if(spaceKeyboardInput(key)){}
+        else if(woke) {}
         else if(key=='\b'||key==127||key==27)goBack();
         else if (key >= '1' && key <= '9') selectPage(key-'1');
         else if (key == 'j') navigate(1);
