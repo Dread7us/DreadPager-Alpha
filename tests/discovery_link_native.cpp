@@ -4,6 +4,7 @@
 #include <vector>
 #include <string>
 #include "../src/DiscoveryMerge.h"
+#define DL_END 0 /* Simulate the display driver macro that must not collide. */
 #include "../src/DiscoveryWire.h"
 #include "../src/DiscoveryHttp.h"
 using namespace dreadassets;

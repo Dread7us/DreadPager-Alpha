@@ -46,7 +46,7 @@ void catalogPage(const char *query){
  if(!dreadlink::unsignedText(query,length,cursor,65535)){statusReply(400,DL_CATALOG,DL_INVALID);return;}
  if(divider){const char *value=divider+1;if(strncmp(value,"revision=",9)||!dreadlink::unsignedText(value+9,strlen(value+9),expected,UINT32_MAX)){statusReply(400,DL_CATALOG,DL_INVALID);return;}}
  uint32_t rev=revision();if(expected&&expected!=rev){statusReply(409,DL_CATALOG,DL_CONFLICT);return;}
- dl_writer w={work->payload,sizeof(work->payload),0,1};dl_u8(&w,cursor>=discovery::catalog->count?DL_END:DL_OK);dl_u32(&w,rev);dl_u16(&w,(uint16_t)cursor);
+ dl_writer w={work->payload,sizeof(work->payload),0,1};dl_u8(&w,cursor>=discovery::catalog->count?DL_STATUS_END:DL_OK);dl_u32(&w,rev);dl_u16(&w,(uint16_t)cursor);
  if(cursor<discovery::catalog->count){toWire(discovery::catalog->assets[cursor],work->incoming);dl_write_record(&w,&work->incoming);}if(!w.ok){statusReply(400,DL_CATALOG,DL_INVALID);return;}respond(200,DL_CATALOG,work->payload,w.at);
 }
 void upsert(){
