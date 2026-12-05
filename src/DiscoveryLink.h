@@ -11,13 +11,13 @@ Workspace *work=nullptr;WiFiServer server(Port);WiFiClient client;
 bool active=false,paired=false,bleSuspended=false,headerDone=false,sending=false;
 String ssid,psk,token,message="Pairing is configured over trusted USB";
 uint32_t startedAt=0,lastActivity=0,clientStarted=0,clientProgress=0,requests=0,updates=0,readings=0,conflicts=0,denied=0;
-uint32_t transmitted=0,sendErrors=0;int lastSendError=0;
+uint32_t completedAt=0,transmitted=0,sendErrors=0;int lastSendError=0;
 size_t headerUsed=0,bodyUsed=0,rawBodyUsed=0,txSize=0,txSent=0;uint8_t hexHigh=0;
 bool hexKey(const String &s){if(s.length()!=32)return false;for(size_t i=0;i<s.length();i++)if(!isxdigit((unsigned char)s[i]))return false;return true;}
 bool profileValid(const String &name,const String &key,const String &auth){if(name.length()<10||name.length()>32||!name.startsWith("DreadLink-")||!hexKey(key)||!hexKey(auth))return false;for(size_t i=0;i<name.length();i++)if(!isalnum((unsigned char)name[i])&&name[i]!='-')return false;return key!=auth;}
 void load(){String saved=settings.getString("dl_pair","");int a=saved.indexOf('\n'),b=saved.indexOf('\n',a+1);if(a<0||b<0||saved.indexOf('\n',b+1)>=0){paired=false;return;}String name=saved.substring(0,a),key=saved.substring(a+1,b),auth=saved.substring(b+1);paired=profileValid(name,key,auth);if(paired){ssid=name;psk=key;token=auth;message="Paired / start the private link on both devices";}}
 bool provision(const String &args){if(active){message="Disconnect before changing pairing";return false;}int a=args.indexOf(' '),b=args.indexOf(' ',a+1);if(a<0||b<0||args.indexOf(' ',b+1)>=0)return false;String name=args.substring(0,a),key=args.substring(a+1,b),auth=args.substring(b+1);if(!profileValid(name,key,auth))return false;String packed=name+"\n"+key+"\n"+auth;if(settings.putString("dl_pair",packed)!=packed.length()||settings.getString("dl_pair","")!=packed){message="Pairing could not be saved";return false;}load();return paired;}
-void closeClient(){client.stop();headerUsed=bodyUsed=rawBodyUsed=txSize=txSent=0;headerDone=sending=false;if(work){memset(work->header,0,sizeof(work->header));work->request=dreadlink::HttpRequest();}}
+void closeClient(){client.stop();headerUsed=bodyUsed=rawBodyUsed=txSize=txSent=0;headerDone=sending=false;completedAt=0;if(work){memset(work->header,0,sizeof(work->header));work->request=dreadlink::HttpRequest();}}
 void stop(){closeClient();server.end();if(active){WiFi.softAPdisconnect(true);WiFi.mode(WIFI_OFF);}active=false;if(bleSuspended){bool ok=NimBLEDevice::init("DreadPager");bleSuspended=false;if(!ok)message="Link stopped / Bluetooth restart needs attention";}if(work){memset(work,0,sizeof(*work));free(work);work=nullptr;}}
 bool start(){
  if(active)return true;if(!paired||!discovery::ready||!sdReady){message=!paired?"Pair the two devices over trusted USB first":"microSD / Discovery unavailable";return false;}
@@ -77,9 +77,9 @@ void route(){
 }
 void tick(){
  if(!active)return;if(millis()-startedAt>=SessionMs||millis()-lastActivity>=IdleMs){stop();message="Private link ended / radios released";return;}
- if(!client){closeClient();client=server.accept();if(client){client.setTimeout(0);clientStarted=clientProgress=millis();}return;}
+ if(!client){closeClient();client=server.accept();if(client){client.setTimeout(0);client.setNoDelay(true);clientStarted=clientProgress=millis();}return;}
  if(millis()-clientStarted>15000||millis()-clientProgress>4000){closeClient();return;}
- if(sending){int n=send(client.fd(),work->tx+txSent,min(size_t(1024),txSize-txSent),MSG_DONTWAIT);if(n>0){txSent+=n;transmitted+=n;clientProgress=millis();}else if(n<0){++sendErrors;lastSendError=errno;}if(txSent==txSize)closeClient();return;}
+ if(sending){if(txSent==txSize){if(!completedAt)completedAt=millis();if(millis()-completedAt>=300)closeClient();return;}int n=send(client.fd(),work->tx+txSent,min(size_t(1024),txSize-txSent),MSG_DONTWAIT);if(n>0){txSent+=n;transmitted+=n;clientProgress=millis();}else if(n<0){++sendErrors;lastSendError=errno;}if(txSent==txSize)completedAt=millis();return;}
  for(unsigned budget=0;budget<512&&client.available();budget++){
   int value=client.read();if(value<0)break;clientProgress=millis();
   if(!headerDone){if(headerUsed>=768){statusReply(400,DL_HELLO,DL_INVALID);break;}work->header[headerUsed++]=char(value);work->header[headerUsed]=0;
