@@ -78,8 +78,8 @@ void route(){
 void tick(){
  if(!active)return;if(millis()-startedAt>=SessionMs||millis()-lastActivity>=IdleMs){stop();message="Private link ended / radios released";return;}
  if(!client){closeClient();client=server.accept();if(client){client.setTimeout(0);client.setNoDelay(true);clientStarted=clientProgress=millis();}return;}
- if(millis()-clientStarted>15000||millis()-clientProgress>4000){closeClient();return;}
- if(sending){if(txSent==txSize){if(!completedAt)completedAt=millis();if(millis()-completedAt>=300)closeClient();return;}int n=send(client.fd(),work->tx+txSent,min(size_t(1024),txSize-txSent),MSG_DONTWAIT);if(n>0){txSent+=n;transmitted+=n;clientProgress=millis();}else if(n<0){++sendErrors;lastSendError=errno;}if(txSent==txSize)completedAt=millis();return;}
+ if(millis()-clientStarted>15000||millis()-clientProgress>(sending?12000U:4000U)){closeClient();return;}
+ if(sending){if(txSent==txSize)return;int n=send(client.fd(),work->tx+txSent,min(size_t(1024),txSize-txSent),MSG_DONTWAIT);if(n>0){txSent+=n;transmitted+=n;clientProgress=millis();}else if(n<0){++sendErrors;lastSendError=errno;}if(txSent==txSize)completedAt=millis();return;}
  for(unsigned budget=0;budget<512&&client.available();budget++){
   int value=client.read();if(value<0)break;clientProgress=millis();
   if(!headerDone){if(headerUsed>=768){statusReply(400,DL_HELLO,DL_INVALID);break;}work->header[headerUsed++]=char(value);work->header[headerUsed]=0;
