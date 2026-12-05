@@ -15,7 +15,7 @@
 
 *Original project illustration. See actual device framebuffer captures below.*
 
-[On the device](#on-the-device) Ã‚Â· [Features](#features) Ã‚Â· [Build](#build-and-install) Ã‚Â· [Satellites](docs/SATELLITES.md) · [Discovery](docs/DISCOVERY.md) Ã‚Â· [Customize](docs/CONFIGURATION.md) Ã‚Â· [Recovery](docs/RECOVERY.md)
+[On the device](#on-the-device) &middot; [Features](#features) &middot; [Build](#build-and-install) &middot; [Satellites](docs/SATELLITES.md) &middot; [Discovery](docs/DISCOVERY.md) &middot; [Customize](docs/CONFIGURATION.md) &middot; [Recovery](docs/RECOVERY.md)
 
 </div>
 
