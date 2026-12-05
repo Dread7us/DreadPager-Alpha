@@ -5,7 +5,7 @@
 
 **Graphite. Amber. Built to explore.**
 
-[![Version](https://img.shields.io/badge/alpha-v0.5.0-FFB52E?style=flat-square)](docs/SATELLITES.md)
+[![Version](https://img.shields.io/badge/alpha-v0.6.0-FFB52E?style=flat-square)](docs/SATELLITES.md)
 [![Hardware](https://img.shields.io/badge/LilyGO-T--LoRa_Pager-29313B?style=flat-square)](docs/HARDWARE.md)
 [![Checks](https://github.com/Dread7us/DreadPager-Alpha/actions/workflows/validate.yml/badge.svg)](https://github.com/Dread7us/DreadPager-Alpha/actions)
 [![Firmware](https://github.com/Dread7us/DreadPager-Alpha/actions/workflows/firmware.yml/badge.svg)](https://github.com/Dread7us/DreadPager-Alpha/actions/workflows/firmware.yml)
@@ -42,6 +42,7 @@ Actual framebuffer captures from a LilyGO T-LoRa Pager. Sample observer coordina
 | Wi-Fi | 2.4 GHz AP survey, channel/RSSI views, selected-BSSID passive analysis and PCAP recording |
 | Bluetooth | BLE discovery, advertisement inspection, bounded advertising lab presets; disabled at boot |
 | Discovery (Alpha preview) | Up to128 named devices with typed identifiers, tags/notes, CSV/JSON export, verified microSD persistence, and a bounded RSSI finder; [support and limits](docs/DISCOVERY.md) |
+| Companion link | Paired direct Wi-Fi sharing with a compatible ROOMScope M1: two-way named devices, explicit conflict review, and source-labeled sensor readings; off at boot |
 | GNSS | Labeled constellation sky plot, signal bars, fresh-fix handling, SD track logging |
 | Satellites | SGP4 ISS position, sky arc and longitude/latitude track grid, up to eight upcoming geometric passes, configurable lead alerts |
 | Earth images | GOES-East/West GeoColor and NASA MODIS daily composites; verified HTTPS, bounded automatic retries, and offline cache |

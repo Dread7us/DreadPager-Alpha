@@ -1,6 +1,6 @@
 # Discovery — development preview
 
-Discovery adds a private, user-named device catalog to the existing Pager interface. This is an Alpha preview. Native tests and on-device Wi-Fi finding, catalog save/restart, export, menu routes, and passive BLE reception have passed. BLE finding, physical NFC tagging, keyboard text entry, companion links, and broader field use still need validation before Beta.
+Discovery adds a private, user-named device catalog to the existing Pager interface. This is an Alpha preview. Native tests and on-device Wi-Fi finding, catalog save/restart, export, menu routes, and passive BLE reception have passed. BLE finding, physical NFC tagging, keyboard text entry and broader field use still need validation before Beta.
 
 ## Names that follow your devices
 
@@ -35,6 +35,27 @@ schema,asset_id,name,tag,notes,kind,identifier,hint,receiver,last_seen_utc,rssi,
 
 Kind numbers are Wi-Fi AP `0`, client `1`, BLE address `2`, iBeacon `3`, NFC `4`, LoRa ID `5`, companion ID `6`. Hint numbers describe observed/unverified `0`, public address `1`, local address `2`, rotating address `3`, or protocol ID `4`. Times are UTC Unix seconds; zero means unknown. Position fields are optional. User labels accept printable ASCII with limits of 32/24/48 characters for name/tag/notes and reject spreadsheet formula prefixes. JSON exports use `dreadpager.assets.v1`.
 
-## Companion radios
+## Direct companion sharing
 
-M1 and Flipper integration is planned, not connected in this preview. Weather stations, TPMS, and meters require a compatible frequency, modulation, decoder, and stable protocol identifier. Raw RF activity is not a unique device identity. Companion observations must retain which receiver measured them; their RSSI must never be presented as a measurement made by the Pager. No blanket protocol or hardware support is implied by the catalog types.
+DreadPager v0.6.0 supports a paired, direct Wi-Fi link to a compatible ROOMScope M1. First-time trusted USB provisioning installs a unique private network key and a separate link key on both devices. No PC or router is needed during sharing.
+
+1. On the Pager, open **Discovery → M1 link / sensor readings → Connect / disconnect** and start the private link.
+2. On the paired M1, open **DreadPager Link → Sync names + readings**.
+3. Review the sent/received totals. For conflicting edits, choose which name to keep on the M1; neither side silently overwrites a changed name.
+4. Use **Share weather live** on the M1 to forward supported decoded readings. Back stops sharing and turns its radio off.
+
+Named records retain typed identifiers, tags and notes. The Pager stores up to 128 entries; the companion exchange supports 32 shared entries on the tested M1. Shared names support 32 characters; longer names remain intact even when a companion's older native label field is shorter. Removing a local copy does not delete the other device's copy.
+
+The link is disabled at boot, supports one paired station, and ends after 15 minutes or five minutes without activity. It temporarily uses the Pager's Wi-Fi radio, so stop other Wi-Fi activities before starting it. Saved router credentials remain separate. Treat pairing details and device catalogs as private.
+
+### Sensor readings and limits
+
+Open **Received sensor readings** in Discovery to inspect companion readings. Values retain their receiver, stable protocol identifier, sample age, and sequence. An M1 RSSI reading describes reception at the M1; it is not a Pager measurement or a direction/distance estimate. The displayed values follow the Pager's unit preferences.
+
+Readings are held in memory until restart; enabled session logging can retain received events on microSD. Named-device catalogs persist independently. A label beginning **TEST DATA** is a transport test, not an RF reception.
+
+On-device validation passed two-way transfer of existing saved entries, a repeated sync without duplicate entries, and an explicitly labeled synthetic sensor payload over the direct radio link. Back stopped the live worker and disconnected its radio. Real weather-station reception still requires a compatible transmitter and decoder; this test does not establish TPMS, meter, or universal sensor support.
+
+### Other companion radios
+
+Flipper integration remains planned. Weather stations, TPMS, and meters require a compatible frequency, modulation, decoder, and stable protocol identifier. Raw RF activity is not a unique device identity. No blanket protocol or hardware support is implied by the catalog types.
