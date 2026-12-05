@@ -95,6 +95,19 @@ void tick(){
   }
  }
 }
+void probeLocal(){
+ if(!active||WiFi.softAPgetStationNum()){Serial.println("LINK_PROBE accepted=0");return;}
+ WiFiClient probe;probe.setTimeout(300);char request[256],reply[512]={};size_t used=0;bool valid=false;
+ int length=snprintf(request,sizeof(request),"GET /v1/hello HTTP/1.1\r\nHost: 192.168.4.1\r\nAuthorization: Bearer %s\r\nAccept: application/vnd.dreadlink.hex\r\nContent-Length: 0\r\n\r\n",token.c_str());
+ bool connected=length>0&&length<(int)sizeof(request)&&probe.connect(IPAddress(192,168,4,1),Port,500);
+ if(connected){probe.write((const uint8_t*)request,length);uint32_t start=millis();
+  while(millis()-start<1500){tick();while(probe.available()&&used+1<sizeof(reply)){int value=probe.read();if(value<0)break;reply[used++]=char(value);reply[used]=0;}
+   char *body=strstr(reply,"\r\n\r\n");if(body){body+=4;size_t count=used-size_t(body-reply);if(count>=16&&!(count&1)&&count/2<=128){uint8_t frame[128];bool hex=true;for(size_t i=0;i<count;i++){int value=body[i]>='0'&&body[i]<='9'?body[i]-'0':body[i]>='A'&&body[i]<='F'?body[i]-'A'+10:body[i]>='a'&&body[i]<='f'?body[i]-'a'+10:-1;if(value<0){hex=false;break;}if(!(i&1))frame[i/2]=uint8_t(value<<4);else frame[i/2]|=uint8_t(value);}dl_reader r={};valid=hex&&!strncmp(reply,"HTTP/1.1 200 ",13)&&dl_unframe(frame,count/2,DL_HELLO|0x80,&r)&&r.size>=2&&r.data[0]==DL_OK&&r.data[1]==1;}}
+   if(valid)break;delay(2);
+  }
+ }
+ probe.stop();closeClient();memset(request,0,sizeof(request));Serial.printf("LINK_PROBE accepted=1 connected=%d valid=%d bytes=%u\n",connected,valid,unsigned(used));
+}
 String info(bool secrets){if(!paired)return "Not paired\nInitial pairing uses trusted USB\nSaved devices are retained";if(secrets)return "Network "+ssid+"\nWi-Fi key\n"+psk+"\nLink key\n"+token;return String(active?"Direct Wi-Fi link ON":"Direct Wi-Fi link OFF")+"\n"+(active?"Stations "+String(WiFi.softAPgetStationNum())+" / "+String((SessionMs-(millis()-startedAt))/1000)+"s remaining":"Start here, then open link on M1")+"\nNames saved "+String(updates)+" / readings "+String(readings)+"\nConflicts "+String(conflicts)+" / private pairing\nNo PC needed while connected";}
 }
 bool companionBusy(){return companion::active;}
@@ -107,6 +120,7 @@ String companionMessage(){return companion::message;}
 bool companionConsole(const String &line){
  if(line.startsWith("link-pair ")){bool ok=companion::provision(line.substring(10));Serial.printf("LINK_PAIR accepted=%d\n",ok);}
  else if(line=="link-start")Serial.printf("LINK_START accepted=%d\n",companion::start());
+ else if(line=="link-probe")companion::probeLocal();
  else if(line=="link-stop"){companion::stop();Serial.println("LINK_STOP active=0");}
  else if(line=="link-status")Serial.printf("LINK active=%d paired=%d stations=%d requests=%lu updates=%lu readings=%lu conflicts=%lu denied=%lu tx=%lu tx_errors=%lu tx_errno=%d\n",companion::active,companion::paired,companion::active?WiFi.softAPgetStationNum():0,(unsigned long)companion::requests,(unsigned long)companion::updates,(unsigned long)companion::readings,(unsigned long)companion::conflicts,(unsigned long)companion::denied,(unsigned long)companion::transmitted,(unsigned long)companion::sendErrors,companion::lastSendError);
  else return false;lastPaint=0;return true;
