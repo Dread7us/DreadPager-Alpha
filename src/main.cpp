@@ -32,6 +32,8 @@ int screenBrightness=12,bleDetailOffset=0;
 String bleAddresses[50],bleBeaconKeys[50];int bleRSSI[50]={};dreadassets::Hint bleAddressHints[50];
 void openDiscovery();void discoveryClose();void discoveryStop();bool discoveryBusy();
 bool discoveryConsole(const String &line);
+bool companionBusy();bool companionPaired();bool companionStart();void companionStop();bool companionForget();
+String companionInfo(bool secrets=false);String companionMessage();bool companionConsole(const String &line);
 String deviceAlias(dreadassets::Kind,const String &,const String &);String deviceBLEAlias(int);
 bool idleCpuEnabled=false,idleCpuReduced=false,energyBenchmark=false,radioAsleep=false,uiForcePaint=true;
 int autoScreenOffSeconds=60;uint32_t uiPaints=0,uiPaintsSkipped=0;
@@ -57,6 +59,7 @@ const char *pages[] = {"Status", "Wi-Fi survey", "BLE survey", "GPS", "LoRa diag
 #include "SpaceControls.h"
 #include "DisplaySettingsControls.h"
 #include "DiscoveryControls.h"
+#include "DiscoveryLink.h"
 #include "DreadUI.h"
 
 void logEvent(const String &event) {
@@ -279,7 +282,7 @@ void setup() {
     instance.bootButton.setLongClickDetectedHandler(handleBootHold);
     instance.bootButton.setClickHandler(handleBootClick);
     instance.bootButton.setDoubleClickHandler(handleBootClick);
-    recon.begin(settings);spectrumBegin();deviceToolsBegin();spaceBegin();discovery::begin();
+    recon.begin(settings);spectrumBegin();deviceToolsBegin();spaceBegin();discovery::begin();companion::load();
     DreadUI::create();
     instance.setBrightness(screenBrightness);
     NimBLEDevice::init("DreadPager");
@@ -333,7 +336,7 @@ void loop() {
     }
     instance.clearRotaryMsg();
     if(recon.pollScan()) { wifiCount=recon.apCount;discovery::observeWifi();recordSurveyEvent(0); spectrumScanComplete();if(surveyAlerts&&!spectrumRunning)notify();lastPaint=0; }
-    spectrumLoop();bleLabTick();deviceToolsLoop();spaceLoop();discovery::tick();
+    spectrumLoop();bleLabTick();deviceToolsLoop();spaceLoop();discovery::tick();companion::tick();
     auto scan = NimBLEDevice::getScan();
     if (bleCount == -2 && !scan->isScanning()) {
         auto results = scan->getResults(); bleCount = results.getCount();

@@ -4,7 +4,7 @@
 #include "AppLocal.h"
 #endif
 #ifndef DREAD_VERSION
-#define DREAD_VERSION "0.5.0"
+#define DREAD_VERSION "0.6.0"
 #endif
 #ifndef DREAD_BRAND
 #define DREAD_BRAND "DREADPAGER"
