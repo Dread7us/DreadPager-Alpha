@@ -3,11 +3,12 @@
 #include "DiscoveryMerge.h"
 #include "DiscoveryHttp.h"
 #include "DiscoveryTelemetry.h"
+#include <esp_heap_caps.h>
 namespace companion {
 constexpr uint16_t Port=8752;
 constexpr uint32_t SessionMs=900000,IdleMs=300000;
 struct Workspace {char header[769];uint8_t body[DL_MAX_FRAME],tx[DL_MAX_FRAME*2+192],payload[DL_MAX_PAYLOAD];dreadlink::HttpRequest request;dl_record incoming,base;dreadassets::Asset incomingAsset,baseAsset;dl_observation observation;};
-Workspace *work=nullptr;WiFiServer server(Port);WiFiClient client;
+Workspace *work=nullptr;uint8_t *socketBuffer=nullptr;WiFiServer server(Port);WiFiClient client;
 bool active=false,paired=false,bleSuspended=false,headerDone=false,sending=false;
 String ssid,psk,token,message="Pairing is configured over trusted USB";
 uint32_t startedAt=0,lastActivity=0,clientStarted=0,clientProgress=0,requests=0,updates=0,readings=0,conflicts=0,denied=0;
@@ -18,11 +19,11 @@ bool profileValid(const String &name,const String &key,const String &auth){if(na
 void load(){String saved=settings.getString("dl_pair","");int a=saved.indexOf('\n'),b=saved.indexOf('\n',a+1);if(a<0||b<0||saved.indexOf('\n',b+1)>=0){paired=false;return;}String name=saved.substring(0,a),key=saved.substring(a+1,b),auth=saved.substring(b+1);paired=profileValid(name,key,auth);if(paired){ssid=name;psk=key;token=auth;message="Paired / start the private link on both devices";}}
 bool provision(const String &args){if(active){message="Disconnect before changing pairing";return false;}int a=args.indexOf(' '),b=args.indexOf(' ',a+1);if(a<0||b<0||args.indexOf(' ',b+1)>=0)return false;String name=args.substring(0,a),key=args.substring(a+1,b),auth=args.substring(b+1);if(!profileValid(name,key,auth))return false;String packed=name+"\n"+key+"\n"+auth;if(settings.putString("dl_pair",packed)!=packed.length()||settings.getString("dl_pair","")!=packed){message="Pairing could not be saved";return false;}load();return paired;}
 void closeClient(){client.stop();headerUsed=bodyUsed=rawBodyUsed=txSize=txSent=0;headerDone=sending=false;completedAt=0;if(work){memset(work->header,0,sizeof(work->header));work->request=dreadlink::HttpRequest();}}
-void stop(){closeClient();server.end();if(active){WiFi.softAPdisconnect(true);WiFi.mode(WIFI_OFF);}active=false;if(bleSuspended){bool ok=NimBLEDevice::init("DreadPager");bleSuspended=false;if(!ok)message="Link stopped / Bluetooth restart needs attention";}if(work){memset(work,0,sizeof(*work));free(work);work=nullptr;}}
+void stop(){closeClient();server.end();if(active){WiFi.softAPdisconnect(true);WiFi.mode(WIFI_OFF);}active=false;if(bleSuspended){bool ok=NimBLEDevice::init("DreadPager");bleSuspended=false;if(!ok)message="Link stopped / Bluetooth restart needs attention";}if(work){memset(work,0,sizeof(*work));free(work);work=nullptr;}if(socketBuffer){memset(socketBuffer,0,1024);free(socketBuffer);socketBuffer=nullptr;}}
 bool start(){
  if(active)return true;if(!paired||!discovery::ready||!sdReady){message=!paired?"Pair the two devices over trusted USB first":"microSD / Discovery unavailable";return false;}
  if(discovery::finding||spaceWorking()||energyBenchmark||fileShareActive||bleLabActive||autoSurveySeconds||recon.running||recon.scanActive||spectrumRunning||NimBLEDevice::getScan()->isScanning()){message="Stop other Wi-Fi / BLE / Spectrum jobs first";return false;}
- void *memory=ps_malloc(sizeof(Workspace));if(!memory){message="Not enough link workspace memory";return false;}work=new(memory)Workspace();
+ void *memory=ps_malloc(sizeof(Workspace));if(!memory){message="Not enough link workspace memory";return false;}work=new(memory)Workspace();socketBuffer=(uint8_t*)heap_caps_malloc(1024,MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT);if(!socketBuffer){stop();message="Not enough internal socket memory";return false;}
  bleSuspended=NimBLEDevice::isInitialized();if(bleSuspended&&!NimBLEDevice::deinit(false)){bleSuspended=false;stop();message="Could not pause Bluetooth";return false;}
  WiFi.persistent(false);WiFi.mode(WIFI_AP);esp_wifi_set_country_code("US",true);IPAddress ip(192,168,4,1),mask(255,255,255,0);
  if(!WiFi.softAPConfig(ip,ip,mask)||!WiFi.softAP(ssid.c_str(),psk.c_str(),6,false,1)){active=true;stop();message="Private link could not start";return false;}
@@ -79,7 +80,7 @@ void tick(){
  if(!active)return;if(millis()-startedAt>=SessionMs||millis()-lastActivity>=IdleMs){stop();message="Private link ended / radios released";return;}
  if(!client){closeClient();client=server.accept();if(client){client.setTimeout(0);client.setNoDelay(true);clientStarted=clientProgress=millis();}return;}
  if(millis()-clientStarted>15000||millis()-clientProgress>(sending?12000U:4000U)){closeClient();return;}
- if(sending){if(txSent==txSize)return;int n=send(client.fd(),work->tx+txSent,min(size_t(1024),txSize-txSent),MSG_DONTWAIT);if(n>0){txSent+=n;transmitted+=n;clientProgress=millis();}else if(n<0){++sendErrors;lastSendError=errno;}if(txSent==txSize)completedAt=millis();return;}
+ if(sending){if(txSent==txSize)return;size_t chunk=min(size_t(1024),txSize-txSent);memcpy(socketBuffer,work->tx+txSent,chunk);int n=send(client.fd(),socketBuffer,chunk,MSG_DONTWAIT);if(n>0){txSent+=n;transmitted+=n;clientProgress=millis();}else if(n<0){++sendErrors;lastSendError=errno;}if(txSent==txSize)completedAt=millis();return;}
  for(unsigned budget=0;budget<512&&client.available();budget++){
   int value=client.read();if(value<0)break;clientProgress=millis();
   if(!headerDone){if(headerUsed>=768){statusReply(400,DL_HELLO,DL_INVALID);break;}work->header[headerUsed++]=char(value);work->header[headerUsed]=0;
@@ -99,7 +100,7 @@ void probeLocal(){
  if(!active||WiFi.softAPgetStationNum()){Serial.println("LINK_PROBE accepted=0");return;}
  WiFiClient probe;probe.setTimeout(300);char request[256],reply[512]={};size_t used=0;bool valid=false;
  int length=snprintf(request,sizeof(request),"GET /v1/hello HTTP/1.1\r\nHost: 192.168.4.1\r\nAuthorization: Bearer %s\r\nAccept: application/vnd.dreadlink.hex\r\nContent-Length: 0\r\n\r\n",token.c_str());
- bool connected=length>0&&length<(int)sizeof(request)&&probe.connect(IPAddress(192,168,4,1),Port,500);
+ bool connected=length>0&&length<(int)sizeof(request)&&probe.connect(IPAddress(127,0,0,1),Port,500);
  if(connected){probe.write((const uint8_t*)request,length);uint32_t start=millis();
   while(millis()-start<1500){tick();while(probe.available()&&used+1<sizeof(reply)){int value=probe.read();if(value<0)break;reply[used++]=char(value);reply[used]=0;}
    char *body=strstr(reply,"\r\n\r\n");if(body){body+=4;size_t count=used-size_t(body-reply);if(count>=16&&!(count&1)&&count/2<=128){uint8_t frame[128];bool hex=true;for(size_t i=0;i<count;i++){int value=body[i]>='0'&&body[i]<='9'?body[i]-'0':body[i]>='A'&&body[i]<='F'?body[i]-'A'+10:body[i]>='a'&&body[i]<='f'?body[i]-'a'+10:-1;if(value<0){hex=false;break;}if(!(i&1))frame[i/2]=uint8_t(value<<4);else frame[i/2]|=uint8_t(value);}dl_reader r={};valid=hex&&!strncmp(reply,"HTTP/1.1 200 ",13)&&dl_unframe(frame,count/2,DL_HELLO|0x80,&r)&&r.size>=2&&r.data[0]==DL_OK&&r.data[1]==1;}}
@@ -122,6 +123,6 @@ bool companionConsole(const String &line){
  else if(line=="link-start")Serial.printf("LINK_START accepted=%d\n",companion::start());
  else if(line=="link-probe")companion::probeLocal();
  else if(line=="link-stop"){companion::stop();Serial.println("LINK_STOP active=0");}
- else if(line=="link-status")Serial.printf("LINK active=%d paired=%d stations=%d requests=%lu updates=%lu readings=%lu conflicts=%lu denied=%lu tx=%lu tx_errors=%lu tx_errno=%d\n",companion::active,companion::paired,companion::active?WiFi.softAPgetStationNum():0,(unsigned long)companion::requests,(unsigned long)companion::updates,(unsigned long)companion::readings,(unsigned long)companion::conflicts,(unsigned long)companion::denied,(unsigned long)companion::transmitted,(unsigned long)companion::sendErrors,companion::lastSendError);
+ else if(line=="link-status")Serial.printf("LINK active=%d paired=%d stations=%d requests=%lu updates=%lu readings=%lu conflicts=%lu denied=%lu tx=%lu tx_errors=%lu tx_errno=%d ap_ip=%s\n",companion::active,companion::paired,companion::active?WiFi.softAPgetStationNum():0,(unsigned long)companion::requests,(unsigned long)companion::updates,(unsigned long)companion::readings,(unsigned long)companion::conflicts,(unsigned long)companion::denied,(unsigned long)companion::transmitted,(unsigned long)companion::sendErrors,companion::lastSendError,WiFi.softAPIP().toString().c_str());
  else return false;lastPaint=0;return true;
 }
