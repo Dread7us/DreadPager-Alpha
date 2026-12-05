@@ -11,6 +11,7 @@ Workspace *work=nullptr;WiFiServer server(Port);WiFiClient client;
 bool active=false,paired=false,bleSuspended=false,headerDone=false,sending=false;
 String ssid,psk,token,message="Pairing is configured over trusted USB";
 uint32_t startedAt=0,lastActivity=0,clientStarted=0,clientProgress=0,requests=0,updates=0,readings=0,conflicts=0,denied=0;
+uint32_t transmitted=0,sendErrors=0;int lastSendError=0;
 size_t headerUsed=0,bodyUsed=0,rawBodyUsed=0,txSize=0,txSent=0;uint8_t hexHigh=0;
 bool hexKey(const String &s){if(s.length()!=32)return false;for(size_t i=0;i<s.length();i++)if(!isxdigit((unsigned char)s[i]))return false;return true;}
 bool profileValid(const String &name,const String &key,const String &auth){if(name.length()<10||name.length()>32||!name.startsWith("DreadLink-")||!hexKey(key)||!hexKey(auth))return false;for(size_t i=0;i<name.length();i++)if(!isalnum((unsigned char)name[i])&&name[i]!='-')return false;return key!=auth;}
@@ -78,7 +79,7 @@ void tick(){
  if(!active)return;if(millis()-startedAt>=SessionMs||millis()-lastActivity>=IdleMs){stop();message="Private link ended / radios released";return;}
  if(!client){closeClient();client=server.accept();if(client){client.setTimeout(0);clientStarted=clientProgress=millis();}return;}
  if(millis()-clientStarted>15000||millis()-clientProgress>4000){closeClient();return;}
- if(sending){int n=send(client.fd(),work->tx+txSent,min(size_t(1024),txSize-txSent),MSG_DONTWAIT);if(n>0){txSent+=n;clientProgress=millis();}if(txSent==txSize)closeClient();return;}
+ if(sending){int n=send(client.fd(),work->tx+txSent,min(size_t(1024),txSize-txSent),MSG_DONTWAIT);if(n>0){txSent+=n;transmitted+=n;clientProgress=millis();}else if(n<0){++sendErrors;lastSendError=errno;}if(txSent==txSize)closeClient();return;}
  for(unsigned budget=0;budget<512&&client.available();budget++){
   int value=client.read();if(value<0)break;clientProgress=millis();
   if(!headerDone){if(headerUsed>=768){statusReply(400,DL_HELLO,DL_INVALID);break;}work->header[headerUsed++]=char(value);work->header[headerUsed]=0;
@@ -107,6 +108,6 @@ bool companionConsole(const String &line){
  if(line.startsWith("link-pair ")){bool ok=companion::provision(line.substring(10));Serial.printf("LINK_PAIR accepted=%d\n",ok);}
  else if(line=="link-start")Serial.printf("LINK_START accepted=%d\n",companion::start());
  else if(line=="link-stop"){companion::stop();Serial.println("LINK_STOP active=0");}
- else if(line=="link-status")Serial.printf("LINK active=%d paired=%d stations=%d requests=%lu updates=%lu readings=%lu conflicts=%lu denied=%lu\n",companion::active,companion::paired,companion::active?WiFi.softAPgetStationNum():0,(unsigned long)companion::requests,(unsigned long)companion::updates,(unsigned long)companion::readings,(unsigned long)companion::conflicts,(unsigned long)companion::denied);
+ else if(line=="link-status")Serial.printf("LINK active=%d paired=%d stations=%d requests=%lu updates=%lu readings=%lu conflicts=%lu denied=%lu tx=%lu tx_errors=%lu tx_errno=%d\n",companion::active,companion::paired,companion::active?WiFi.softAPgetStationNum():0,(unsigned long)companion::requests,(unsigned long)companion::updates,(unsigned long)companion::readings,(unsigned long)companion::conflicts,(unsigned long)companion::denied,(unsigned long)companion::transmitted,(unsigned long)companion::sendErrors,companion::lastSendError);
  else return false;lastPaint=0;return true;
 }
